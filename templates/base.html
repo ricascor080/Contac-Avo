@@ -14,22 +14,27 @@
         <div class="brand-name">AvoControl ERP</div>
         <div class="brand-sub" title="{{ empresa.razon_social|default:'Administración de plataforma' }}">{{ empresa.nombre|default:"Administración de plataforma" }}</div>
       </div>
+      <button type="button" class="drawer-close" data-close-sidebar aria-label="Cerrar menú">{% icon "x" 20 %}</button>
     </div>
 
     <nav class="nav">
       {% if user.es_superadmin %}
       <div class="nav-section">
-        <div class="nav-title">Plataforma</div>
+        <div class="nav-title static"><span>Plataforma</span></div>
         <a href="{% url 'core:empresas' %}" class="{% if request.resolver_match.app_name == 'core' and 'empresa' in request.resolver_match.url_name %}active{% endif %}" title="Empresas">{% icon "building" %}<span class="lbl">Empresas</span></a>
       </div>
       {% endif %}
       {% if empresa %}
         {% for s in menu %}
-        <div class="nav-section">
-          <div class="nav-title">{{ s.titulo }}</div>
-          {% for it in s.items %}
-          <a href="{{ it.href }}" class="{% if it.activo %}active{% endif %}" title="{{ it.label }}" {% if it.activo %}aria-current="page"{% endif %}>{% icon it.icon %}<span class="lbl">{{ it.label }}</span></a>
-          {% endfor %}
+        <div class="nav-section{% if s.pendiente and not s.activa %} closed{% endif %}" data-sec="{{ s.titulo|slugify }}"{% if s.activa %} data-activa{% endif %}>
+          <button type="button" class="nav-title" data-toggle-sec aria-expanded="{% if s.pendiente and not s.activa %}false{% else %}true{% endif %}">
+            <span>{{ s.titulo }}</span>{% icon "chevron-down" 14 "chev" %}
+          </button>
+          <div class="nav-items">
+            {% for it in s.items %}
+            <a href="{{ it.href }}" class="{% if it.activo %}active{% endif %}" title="{{ it.label }}" {% if it.activo %}aria-current="page"{% endif %}>{% icon it.icon %}<span class="lbl">{{ it.label }}</span></a>
+            {% endfor %}
+          </div>
         </div>
         {% endfor %}
       {% endif %}
@@ -37,17 +42,19 @@
 
     <div class="sidebar-foot">
       <a class="user-chip" href="{% url 'accounts:mi_cuenta' %}" title="Mi cuenta">
-        {% icon "landmark" %}
+        <span class="avatar">{{ user.nombre|default:user.email|iniciales }}</span>
         <span class="who">
-          <span class="email" style="display:block">{{ user.email }}</span>
+          <span class="name">{{ user.nombre|default:user.email }}</span>
+          <span class="mail">{{ user.email }}</span>
           <span class="rol">{{ user.get_rol_display }}</span>
         </span>
       </a>
       <form method="post" action="{% url 'accounts:logout' %}">{% csrf_token %}
-        <button class="nav-btn" type="submit" title="Cerrar sesión">{% icon "logout" %}<span class="lbl">Cerrar sesión</span></button>
+        <button class="logout-btn" type="submit" title="Cerrar sesión" aria-label="Cerrar sesión">{% icon "logout" 18 %}<span class="lbl">Salir</span><span class="lbl-m">Cerrar sesión</span></button>
       </form>
     </div>
   </aside>
+  <div class="drawer-backdrop" data-close-sidebar aria-hidden="true"></div>
 
   <div class="main">
     <header class="topbar">
@@ -64,6 +71,26 @@
       <span class="tenant-chip">Viendo: <b>{{ empresa.nombre }}</b>
         <a href="{% url 'core:empresas' %}">{% icon "switch" 14 %} Cambiar</a></span>
       {% endif %}
+      <details class="user-menu">
+        <summary aria-label="Menú de usuario">
+          <span class="avatar">{{ user.nombre|default:user.email|iniciales }}</span>
+          <span class="um-name">{{ user.nombre|default:user.email }}</span>
+          {% icon "chevron-down" 16 %}
+        </summary>
+        <div class="um-panel" role="menu">
+          <div class="um-head">
+            <span class="avatar lg">{{ user.nombre|default:user.email|iniciales }}</span>
+            <div><b>{{ user.nombre|default:user.email }}</b><small>{{ user.email }}</small>
+              <span class="tag tag--info" style="margin-top:6px">{{ user.get_rol_display }}</span></div>
+          </div>
+          {% if empresa %}<div class="um-empresa">{% icon "building" 15 %} {{ empresa.nombre }}</div>{% endif %}
+          <a class="um-item" href="{% url 'accounts:mi_cuenta' %}" role="menuitem">{% icon "key" 16 %} Mi cuenta y contraseña</a>
+          {% if user.es_superadmin %}<a class="um-item" href="{% url 'core:empresas' %}" role="menuitem">{% icon "switch" 16 %} Cambiar de empresa</a>{% endif %}
+          <form method="post" action="{% url 'accounts:logout' %}">{% csrf_token %}
+            <button class="um-item um-logout" type="submit" role="menuitem">{% icon "logout" 16 %} Cerrar sesión</button>
+          </form>
+        </div>
+      </details>
     </header>
 
     <main class="content">

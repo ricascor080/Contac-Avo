@@ -16,10 +16,16 @@
       }
       return;
     }
-    // En móvil, tocar fuera del menú lo cierra
-    if (root.classList.contains("sidebar-open") && !ev.target.closest(".sidebar")) {
+    // En celular: la X, el fondo oscuro o elegir una opción cierran el menú
+    if (ev.target.closest("[data-close-sidebar]") || (root.classList.contains("sidebar-open") && ev.target.closest(".sidebar .nav a"))) {
       root.classList.remove("sidebar-open");
+      return;
     }
+
+    // Cierra el menú de usuario al hacer clic fuera de él
+    document.querySelectorAll("details.user-menu[open]").forEach(function (d) {
+      if (!d.contains(ev.target)) d.removeAttribute("open");
+    });
 
     var reveal = ev.target.closest("[data-reveal]");
     if (reveal) {
@@ -28,6 +34,38 @@
       input.type = visible ? "password" : "text";
       reveal.setAttribute("aria-label", visible ? "Mostrar contraseña" : "Ocultar contraseña");
     }
+  });
+
+  // Secciones del menú lateral plegables (se recuerda por navegador; la sección activa siempre abierta)
+  var SEC = "avocontrol.menu";
+  function leerSecciones() { try { return JSON.parse(localStorage.getItem(SEC) || "{}"); } catch (e) { return {}; } }
+  function aplicarSecciones() {
+    var estado = leerSecciones();
+    document.querySelectorAll(".nav-section[data-sec]").forEach(function (sec) {
+      var clave = sec.getAttribute("data-sec");
+      if (sec.hasAttribute("data-activa") || !(clave in estado)) return;
+      var cerrada = estado[clave] === "cerrada";
+      sec.classList.toggle("closed", cerrada);
+      var b = sec.querySelector("[data-toggle-sec]");
+      if (b) b.setAttribute("aria-expanded", cerrada ? "false" : "true");
+    });
+  }
+  document.addEventListener("click", function (ev) {
+    var b = ev.target.closest("[data-toggle-sec]");
+    if (!b) return;
+    var sec = b.closest(".nav-section");
+    var cerrada = sec.classList.toggle("closed");
+    b.setAttribute("aria-expanded", cerrada ? "false" : "true");
+    var estado = leerSecciones();
+    estado[sec.getAttribute("data-sec")] = cerrada ? "cerrada" : "abierta";
+    try { localStorage.setItem(SEC, JSON.stringify(estado)); } catch (e) {}
+  });
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", aplicarSecciones);
+  else aplicarSecciones();
+
+  // Tecla Esc cierra el menú de usuario
+  document.addEventListener("keydown", function (ev) {
+    if (ev.key === "Escape") document.querySelectorAll("details.user-menu[open]").forEach(function (d) { d.removeAttribute("open"); });
   });
 
   // Tablas responsivas: en celular cada fila se muestra como tarjeta.

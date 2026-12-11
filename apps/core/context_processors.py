@@ -24,7 +24,13 @@ def erp(request):
             activo = path == href if href == "/" else path.startswith(href)
             visibles.append({**item, "href": href, "activo": activo})
         if visibles:
-            secciones.append({"titulo": titulo, "items": visibles})
+            secciones.append({
+                "titulo": titulo,
+                "items": visibles,
+                "activa": any(i["activo"] for i in visibles),
+                # Secciones cuyos módulos aún no existen: empiezan plegadas
+                "pendiente": all("slug" in i for i in visibles),
+            })
 
     empresa = getattr(request, "empresa", None)
     semana = None

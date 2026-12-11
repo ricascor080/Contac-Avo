@@ -619,3 +619,126 @@ table.table { width: 100%; border-collapse: collapse; font-size: 14.5px; }
 @media (max-width: 520px) {
   .rt tbody tr, .rt tfoot tr { padding: 12px 16px; }
 }
+
+/* =====================================================================
+   Usuario: pie fijo del menú lateral + menú de usuario en la barra superior
+   ===================================================================== */
+.sidebar { overflow: hidden; }
+.sidebar .nav { overflow-y: auto; min-height: 0; scrollbar-width: thin; scrollbar-color: var(--green-800) transparent; }
+.sidebar-foot { flex: none; display: flex; align-items: center; gap: 6px; padding: 10px 10px 12px; border-top: 1px solid rgba(255,255,255,.08); background: var(--green-950); }
+.sidebar-foot .user-chip { flex: 1; min-width: 0; padding: 6px; border-radius: 9px; }
+.sidebar-foot .user-chip:hover { background: rgba(255,255,255,.05); }
+.sidebar-foot .avatar { background: var(--lime); color: var(--lime-ink); width: 34px; height: 34px; }
+.sidebar-foot .who { display: flex; flex-direction: column; min-width: 0; }
+.sidebar-foot .name { font-size: 14px; font-weight: 600; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sidebar-foot form { flex: none; }
+.logout-btn { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,.14); background: transparent; color: #e6eee5; font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; }
+.logout-btn:hover { background: rgba(214, 58, 47, .18); border-color: rgba(214, 58, 47, .5); color: #fff; }
+.sidebar-collapsed .sidebar-foot { flex-direction: column; padding: 10px 6px; }
+.sidebar-collapsed .sidebar-foot .user-chip { flex: none; }
+.sidebar-collapsed .logout-btn { padding: 0; width: 36px; justify-content: center; }
+.sidebar-collapsed .logout-btn .lbl { display: none; }
+
+.user-menu { position: relative; }
+.user-menu summary { list-style: none; display: flex; align-items: center; gap: 8px; padding: 4px 8px 4px 4px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); cursor: pointer; color: var(--ink); font-size: 14px; font-weight: 600; }
+.user-menu summary::-webkit-details-marker { display: none; }
+.user-menu summary:hover, .user-menu[open] summary { border-color: var(--border-strong); background: var(--surface-2); }
+.user-menu summary .avatar { width: 28px; height: 28px; font-size: 11.5px; }
+.user-menu .um-name { max-width: 160px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.um-panel { position: absolute; right: 0; top: calc(100% + 8px); width: 280px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 12px 32px rgba(20, 35, 25, .14); padding: 8px; z-index: 30; }
+.um-head { display: flex; gap: 12px; align-items: flex-start; padding: 10px 10px 12px; border-bottom: 1px solid var(--border); margin-bottom: 6px; }
+.um-head b { display: block; font-size: 14.5px; }
+.um-head small { display: block; color: var(--muted); font-size: 12.5px; word-break: break-all; }
+.avatar.lg { width: 40px; height: 40px; font-size: 14px; }
+.um-empresa { display: flex; align-items: center; gap: 8px; padding: 6px 10px 10px; font-size: 13px; color: var(--ink-2); border-bottom: 1px solid var(--border); margin-bottom: 6px; }
+.um-item { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px; border-radius: 8px; border: 0; background: none; font: inherit; font-size: 14.5px; color: var(--ink); text-align: left; cursor: pointer; text-decoration: none !important; }
+.um-item:hover { background: var(--surface-2); }
+.um-logout { color: var(--crit); font-weight: 600; margin-top: 4px; border-top: 1px solid var(--border); border-radius: 0 0 8px 8px; padding-top: 12px; }
+.um-logout:hover { background: var(--crit-bg); }
+
+@media (max-width: 900px) {
+  .user-menu .um-name, .user-menu summary > .icon { display: none; }
+  .user-menu summary { padding: 3px; }
+  .user-menu summary .avatar { width: 32px; height: 32px; }
+  .tenant-chip { display: none; }
+}
+@media (max-width: 520px) {
+  .um-panel { position: fixed; left: 12px; right: 12px; top: 60px; width: auto; }
+  .week-chip span:not(.dot) b { font-size: 12px; }
+}
+
+/* ---------- Menú lateral: secciones plegables y más compacto ---------- */
+.nav { padding: 2px 8px 22px; -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 22px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 22px), transparent); }
+.nav-title { display: flex; align-items: center; justify-content: space-between; width: 100%; background: none; border: 0; font: inherit; font-size: 12.5px; font-weight: 600; color: #92a493; padding: 14px 8px 6px; cursor: pointer; text-align: left; letter-spacing: .02em; }
+.nav-title:hover { color: #c9d6c9; }
+.nav-title.static { cursor: default; }
+.nav-title .chev { transition: transform .15s; opacity: .7; }
+.nav-section.closed .chev { transform: rotate(-90deg); }
+.nav-section.closed .nav-items { display: none; }
+.nav a { padding: 8px 10px; }
+.sidebar .brand { padding: 14px 14px 10px; }
+/* Menú colapsado a íconos: se muestran todas las opciones y se ocultan los títulos */
+.sidebar-collapsed .nav-section.closed .nav-items { display: block; }
+.sidebar-collapsed .nav-title { display: none; }
+@media (max-width: 900px) { .sidebar-collapsed .nav-title { display: flex; } .sidebar-collapsed .nav-section.closed .nav-items { display: none; } }
+
+/* Tablas en laptops (1181–1440 px): columnas más compactas para que quepan sin salirse */
+@media (min-width: 1181px) and (max-width: 1440px) {
+  .table th { padding: 10px 10px; }
+  .table td { padding: 11px 10px; font-size: 14px; }
+  .table th:first-child, .table td:first-child { padding-left: 20px; }
+  .table th:last-child, .table td:last-child { padding-right: 20px; }
+}
+/* Laptops hasta 1440 px: menú lateral más angosto para dar espacio a las tablas */
+@media (min-width: 901px) and (max-width: 1440px) {
+  :root { --sidebar-w: 236px; }
+  .nav a { font-size: 14.5px; gap: 10px; }
+  .content { padding: 26px 22px 44px; }
+  .table .row-actions .btn-sm { padding: 0 10px; }
+}
+@media (min-width: 901px) and (max-width: 1440px) {
+  .logout-btn { width: 36px; padding: 0; justify-content: center; }
+  .logout-btn .lbl { display: none; }
+}
+
+/* =====================================================================
+   Menú lateral en CELULAR / TABLET (cajón deslizable)
+   ===================================================================== */
+.drawer-close, .drawer-backdrop, .logout-btn .lbl-m, .sidebar-foot .mail { display: none; }
+
+@media (max-width: 900px) {
+  .sidebar {
+    position: fixed; top: 0; left: 0; bottom: 0;
+    height: 100vh; height: 100dvh;           /* alto real de la pantalla del celular */
+    width: min(86vw, 330px);
+    z-index: 40; transform: translateX(-102%); transition: transform .22s ease;
+    display: flex; flex-direction: column;
+    padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom);
+  }
+  .sidebar-open .sidebar { transform: none; box-shadow: 8px 0 30px rgba(0,0,0,.35); }
+  .drawer-backdrop { display: block; position: fixed; inset: 0; z-index: 35; background: rgba(10, 20, 14, .5); opacity: 0; pointer-events: none; transition: opacity .22s; }
+  .sidebar-open .drawer-backdrop { opacity: 1; pointer-events: auto; }
+  .sidebar-open body { overflow: hidden; }   /* no mover la página de atrás */
+
+  /* Encabezado del cajón */
+  .sidebar .brand { padding: 16px 12px 12px 16px; border-bottom: 1px solid rgba(255,255,255,.07); }
+  .brand-text { flex: 1; }
+  .drawer-close { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 10px; border: 0; background: rgba(255,255,255,.06); color: #e6eee5; cursor: pointer; }
+  .drawer-close:hover { background: rgba(255,255,255,.12); }
+
+  /* Opciones con área de toque cómoda */
+  .nav { padding: 4px 10px 24px; }
+  .nav-title { padding: 16px 10px 8px; font-size: 13px; }
+  .nav a { padding: 11px 12px; font-size: 15.5px; gap: 14px; border-radius: 10px; }
+
+  /* Pie: tarjeta del usuario + botón grande de cerrar sesión */
+  .sidebar-foot { flex-direction: column; align-items: stretch; gap: 10px; padding: 12px 12px 14px; }
+  .sidebar-foot .user-chip { padding: 10px; border-radius: 12px; background: rgba(255,255,255,.05); }
+  .sidebar-foot .avatar { width: 40px; height: 40px; font-size: 14px; }
+  .sidebar-foot .name { font-size: 15px; }
+  .sidebar-foot .mail { display: block; font-size: 12.5px; color: #a8b8a9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sidebar-foot .rol { margin-top: 2px; }
+  .logout-btn { width: 100%; height: 46px; justify-content: center; font-size: 15px; gap: 10px; border-radius: 12px; border-color: rgba(214, 58, 47, .45); color: #ffd3cd; background: rgba(214, 58, 47, .12); }
+  .logout-btn .lbl { display: none; }
+  .logout-btn .lbl-m { display: inline; }
+}
