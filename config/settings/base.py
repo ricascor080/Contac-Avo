@@ -58,6 +58,7 @@ INSTALLED_APPS = [
     "apps.core",
     "apps.accounts",
     "apps.operacion",
+    "apps.campo",
     "apps.dashboard",
 ]
 

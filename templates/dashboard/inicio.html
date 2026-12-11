@@ -1,98 +1,142 @@
 {% extends "base.html" %}
 {% load ui %}
-{% block title %}Dashboard ejecutivo{% endblock %}
+{% block title %}Dashboard{% endblock %}
 {% block content %}
 <div class="page-head">
   <div>
-    <h1 class="page-title">Dashboard ejecutivo</h1>
+    <h1 class="page-title">Hola, {{ user.nombre|default:user.email }}</h1>
     <p class="page-sub">{{ empresa.razon_social }} · Temporada {{ empresa.temporada }}</p>
   </div>
+  {% if user.puede_editar %}
+  <div class="page-actions">
+    <a class="btn btn-ghost" href="{% url 'campo:visita_nueva' %}">{% icon "map" 16 %} Registrar visita</a>
+    <a class="btn btn-primary" href="{% url 'campo:corte_nuevo' %}">{% icon "plus" 16 %} Programar corte</a>
+  </div>
+  {% endif %}
 </div>
 
-<section class="kpis" aria-label="Indicadores principales">
+{# ---------- Flujo del proceso ---------- #}
+<nav class="flow" aria-label="Flujo del proceso">
+  <a class="flow-step" href="{% url 'campo:visitas' %}"><span class="flow-n">1</span><span class="flow-t">Huertas visitadas<small>{{ k.visitas_pendientes }} por decidir</small></span></a>
+  <a class="flow-step" href="{% url 'campo:cortes' %}"><span class="flow-n">2</span><span class="flow-t">Programación de cortes<small>{{ k.programados_semana }} programado{{ k.programados_semana|pluralize }} esta semana</small></span></a>
+  <a class="flow-step" href="{% url 'campo:cuadrillas_fletes' %}?fecha={{ k.inicio|date:'Y-m-d' }}"><span class="flow-n">3</span><span class="flow-t">Cuadrillas y fletes<small>{{ k.t.campo|money:0 }} en la semana</small></span></a>
+  <span class="flow-step off"><span class="flow-n">4</span><span class="flow-t">Facturación<small>Próximamente</small></span></span>
+  <span class="flow-step off"><span class="flow-n">5</span><span class="flow-t">Operaciones empaque<small>Próximamente</small></span></span>
+  <span class="flow-step off"><span class="flow-n">6</span><span class="flow-t">Almacén y despacho<small>Próximamente</small></span></span>
+  <span class="flow-step off"><span class="flow-n">7</span><span class="flow-t">Cierre semanal<small>Próximamente</small></span></span>
+</nav>
+
+{# ---------- Semana ---------- #}
+<div class="week-bar">
+  <a class="btn btn-ghost btn-sm" href="?fecha={{ k.anterior|date:'Y-m-d' }}" aria-label="Semana anterior">{% icon "chevron-left" 16 %}</a>
+  <div class="week-title">
+    <span class="muted">{% if k.es_actual %}Esta semana{% else %}Semana{% endif %}</span>
+    <b class="mono">{{ k.inicio|date:"d/m/Y" }} – {{ k.fin|date:"d/m/Y" }}</b>
+  </div>
+  <a class="btn btn-ghost btn-sm" href="?fecha={{ k.siguiente|date:'Y-m-d' }}" aria-label="Semana siguiente">{% icon "chevron-right" 16 %}</a>
+  {% if k.cerrada %}<span class="tag tag--crit">{% icon "lock" 13 %} Cerrada</span>{% else %}<span class="tag tag--ok">Abierta</span>{% endif %}
+  {% if not k.es_actual %}<a href="{% url 'dashboard:inicio' %}" class="week-today">Ir a esta semana</a>{% endif %}
+</div>
+
+{# ---------- KPIs ---------- #}
+<section class="kpis k4" aria-label="Indicadores de la semana">
   <article class="card kpi kpi--primary">
-    <div class="kpi-head"><span class="kpi-label">Kg recibidos vs. empacados</span>{% icon "scale" %}</div>
-    <div class="kpi-value">{{ k.kg_recibidos|num }}</div>
-    <div class="kpi-foot">{{ k.kg_exportacion|num }} kg empacados de exportación</div>
+    <div class="kpi-head"><span class="kpi-label">Kg netos cortados</span>{% icon "scale" %}</div>
+    <div class="kpi-value">{{ k.t.kg|num }}</div>
+    <div class="kpi-foot">{{ k.t.n }} corte{{ k.t.n|pluralize }} · {{ k.t.cajas|num:0 }} cajas
+      {% if k.variacion is not None %}<span class="delta {% if k.variacion >= 0 %}up{% else %}down{% endif %}">{% if k.variacion >= 0 %}▲{% else %}▼{% endif %} {{ k.variacion|floatformat:0 }}% vs. semana anterior</span>{% endif %}</div>
   </article>
-
   <article class="card kpi">
-    <div class="kpi-head"><span class="kpi-label">Aprovechamiento export.</span>{% icon "box" %}</div>
-    <div class="kpi-value">{{ k.aprovechamiento|pct }}</div>
-    <div class="kpi-foot">Sobre {{ k.neto|num }} kg corridos</div>
+    <div class="kpi-head"><span class="kpi-label">Costo de fruta</span>{% icon "dollar" %}</div>
+    <div class="kpi-value">{{ k.t.fruta|money }}</div>
+    <div class="kpi-foot">{% if k.precio_prom %}Precio promedio <b class="mono">{{ k.precio_prom|money }}</b> / kg{% else %}Sin cortes con resultados{% endif %}</div>
   </article>
-
   <article class="card kpi">
-    <div class="kpi-head"><span class="kpi-label">Contenedores en {{ k.mes_nombre }}</span>{% icon "container" %}</div>
-    <div class="kpi-value">{{ k.contenedores_mes }}</div>
-    <div class="kpi-foot">Ventas USD {{ k.usd_mes|num }} USD</div>
+    <div class="kpi-head"><span class="kpi-label">Cuadrillas + fletes</span>{% icon "truck" %}</div>
+    <div class="kpi-value">{{ k.t.campo|money }}</div>
+    <div class="kpi-foot">{% if k.campo_por_kg %}<b class="mono">{{ k.campo_por_kg|money }}</b> por kg cortado{% else %}Cuadrillas {{ k.t.cuadrilla|money }} · fletes {{ k.t.flete|money }}{% endif %}</div>
   </article>
-
-  <article class="card kpi{% if k.saldo_liquidar %} kpi--warn{% endif %}">
-    <div class="kpi-head"><span class="kpi-label">Saldo por liquidar</span>{% icon "wallet" %}</div>
-    <div class="kpi-value">{{ k.saldo_liquidar|money }}</div>
-    <div class="kpi-foot">{{ k.liquidaciones_pendientes }} liquidaci{{ k.liquidaciones_pendientes|pluralize:"ón,ones" }} por pagar · {{ k.lotes_sin_liquidar }} lote{{ k.lotes_sin_liquidar|pluralize }} sin liquidar</div>
-  </article>
-
-  <article class="card kpi">
-    <div class="kpi-head"><span class="kpi-label">IVA acreditable exportación</span>{% icon "landmark" %}</div>
-    <div class="kpi-value">{{ k.iva_export|money }}</div>
-    <div class="kpi-foot">Total acreditable: {{ k.iva_total|money }}</div>
+  <article class="card kpi{% if k.programados_semana %} kpi--warn{% endif %}">
+    <div class="kpi-head"><span class="kpi-label">Cortes programados</span>{% icon "calendar" %}</div>
+    <div class="kpi-value">{{ k.programados_semana }}</div>
+    <div class="kpi-foot">Pendientes de resultados esta semana · {{ k.visitas_pendientes }} visita{{ k.visitas_pendientes|pluralize }} por decidir</div>
   </article>
 </section>
 
 <section class="grid-2">
   <article class="card">
-    <h2 class="card-title">Aprovechamiento por calibre (% del neto corrido)</h2>
-    {% if k.calibres %}
-    <div class="bars" role="img" aria-label="Porcentaje del neto corrido por calibre">
+    <h2 class="card-title">Kg cortados por día</h2>
+    <div class="bars" role="img" aria-label="Kilos netos cortados por día de la semana">
       <div class="bars-axis">
-        {% for y in k.eje_y %}<span style="top:calc({{ forloop.counter0 }} * (100% - 26px) / 4)">{{ y }}%</span>{% endfor %}
+        {% for y in k.eje_y %}<span style="top:calc({{ forloop.counter0 }} * (100% - 26px) / 4)">{{ y|num:0 }}</span>{% endfor %}
       </div>
       <div class="bars-plot">
         <div class="bars-area">
           {% for y in k.eje_y %}<div class="gridline{% if forloop.last %} base{% endif %}" style="top:{% widthratio forloop.counter0 4 100 %}%"></div>{% endfor %}
-          {% for c in k.calibres %}
-          <div class="bar" tabindex="0" style="--h:{{ c.altura|stringformat:'.3f' }}%" aria-label="Calibre {{ c.calibre }}: {{ c.pct|pct }}, {{ c.kg|num }} kg">
-            <div class="bar-fill" style="height:{{ c.altura|stringformat:'.3f' }}%"></div>
-            <div class="bar-tip">Cal. {{ c.calibre }} · {{ c.pct|pct }} · {{ c.kg|num }} kg</div>
+          {% for d in k.dias %}
+          <div class="bar{% if d.hoy %} is-today{% endif %}" tabindex="0" style="--h:{{ d.altura|stringformat:'.3f' }}%" aria-label="{{ d.label }} {{ d.fecha|date:'d/m' }}: {{ d.kg|num }} kg en {{ d.n }} corte{{ d.n|pluralize }}">
+            {% if d.kg %}<span class="bar-val">{{ d.kg|num:0 }}</span>{% endif %}
+            <div class="bar-fill" style="height:{{ d.altura|stringformat:'.3f' }}%"></div>
+            <div class="bar-tip">{{ d.label }} {{ d.fecha|date:"d/m" }} · {{ d.kg|num }} kg · {{ d.n }} corte{{ d.n|pluralize }}</div>
           </div>
           {% endfor %}
         </div>
-        <div class="bars-x">{% for c in k.calibres %}<span>{{ c.calibre }}</span>{% endfor %}</div>
+        <div class="bars-x">{% for d in k.dias %}<span class="{% if d.hoy %}is-today{% endif %}">{{ d.label }} {{ d.fecha|date:"d" }}</span>{% endfor %}</div>
       </div>
     </div>
+  </article>
+
+  <article class="card">
+    <h2 class="card-title">Distribución del costo</h2>
+    {% if k.t.total %}
+    <div class="stack" role="img" aria-label="Distribución del costo de la semana">
+      {% for c in k.costos %}{% if c.monto %}<span style="flex:{{ c.pct|stringformat:'.4f' }};background:var(--c-{{ c.clave }})" title="{{ c.label }} {{ c.pct|pct }}"></span>{% endif %}{% endfor %}
+    </div>
+    {% endif %}
+    <ul class="legend">
+      {% for c in k.costos %}
+      <li><span class="dot" style="background:var(--c-{{ c.clave }})"></span>{{ c.label }}<span class="val">{{ c.monto|money }} · {{ c.pct|pct:1 }}</span></li>
+      {% endfor %}
+      <li class="total">Costo total de la semana<span class="val">{{ k.t.total|money }}</span></li>
+    </ul>
+    {% if not k.t.total %}<p class="empty" style="padding:12px 0 0">Aún no hay cortes con resultados en esta semana.</p>{% endif %}
+  </article>
+</section>
+
+<section class="grid-2">
+  <article class="card">
+    <h2 class="card-title">Próximos cortes <a class="go" href="{% url 'campo:cortes' %}" style="font-size:13.5px;text-transform:none;letter-spacing:0">Ver todos</a></h2>
+    {% if k.proximos %}
+    <ul class="agenda">
+      {% for c in k.proximos %}
+      <li>
+        <a href="{% url 'campo:corte' c.pk %}" class="agenda-row">
+          <span class="agenda-date{% if c.fecha_corte == k.hoy %} today{% endif %}"><small>{{ c.fecha_corte|date:"D" }}</small><b>{{ c.fecha_corte|date:"d" }}</b><small>{{ c.fecha_corte|date:"M" }}</small></span>
+          <span class="agenda-body">
+            <b>{{ c.huerta }}</b> <span class="muted">· {{ c.productor }}</span>
+            <small>{% icon "users" 13 %} {{ c.cuadrilla|default:"Sin cuadrilla" }} &nbsp; {% icon "truck" 13 %} {{ c.transportista.nombre|default:"Sin camión" }}</small>
+          </span>
+          <span class="agenda-folio mono">{{ c.folio }}</span>
+        </a>
+      </li>
+      {% endfor %}
+    </ul>
     {% else %}
-      <p class="empty">Aún no hay corridas de empaque registradas.</p>
+      <p class="empty">No hay cortes programados.{% if user.puede_editar %} <a href="{% url 'campo:corte_nuevo' %}">Programar uno</a>{% endif %}</p>
     {% endif %}
   </article>
 
   <article class="card">
-    <h2 class="card-title">Balance de masa</h2>
-    {% if k.neto %}
-    <div class="stack" role="img" aria-label="Distribución del neto corrido">
-      {% for b in k.balance %}{% if b.kg %}<span style="flex:{{ b.pct|stringformat:'.4f' }};background:var(--c-{{ b.clave }})" title="{{ b.label }} {{ b.pct|pct }}"></span>{% endif %}{% endfor %}
-    </div>
-    {% endif %}
-    <ul class="legend">
-      {% for b in k.balance %}
-      <li><span class="dot" style="background:var(--c-{{ b.clave }})"></span>{{ b.label }}<span class="val">{{ b.kg|num }} kg · {{ b.pct|pct }}</span></li>
+    <h2 class="card-title">Alertas de control ({{ k.alertas|length }}) {% if k.alertas %}<span style="color:var(--warn)">{% icon "alert" %}</span>{% endif %}</h2>
+    {% if k.alertas %}
+    <ul class="alerts">
+      {% for a in k.alertas %}
+      <li><span class="tag tag--{{ a.tono }}">{{ a.tag }}</span><span class="txt">{{ a.texto }}</span><a class="go" href="{{ a.url }}">{{ a.accion }}</a></li>
       {% endfor %}
-      <li class="total">Neto corrido<span class="val">{{ k.neto|num }} kg</span></li>
     </ul>
+    {% else %}
+      <div class="all-good">{% icon "check" 28 %}<b>Todo en orden</b><span>No hay pendientes de control.</span></div>
+    {% endif %}
   </article>
-</section>
-
-<section class="card">
-  <h2 class="card-title">Alertas de control ({{ k.alertas|length }}) {% if k.alertas %}<span style="color:var(--warn)">{% icon "alert" %}</span>{% endif %}</h2>
-  {% if k.alertas %}
-  <ul class="alerts">
-    {% for a in k.alertas %}
-    <li><span class="tag tag--{{ a.tono }}">{{ a.tag }}</span><span class="txt">{{ a.texto }}</span><a class="go" href="{{ a.url }}">Revisar</a></li>
-    {% endfor %}
-  </ul>
-  {% else %}
-    <p class="empty">Sin pendientes de control. Todo en orden.</p>
-  {% endif %}
 </section>
 {% endblock %}

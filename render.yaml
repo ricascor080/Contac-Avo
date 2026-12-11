@@ -1,0 +1,29 @@
+# Blueprint de Render: crea la base de datos PostgreSQL y la app web de una sola vez.
+# Render -> New -> Blueprint -> elegir este repositorio. Guía: docs/DESPLIEGUE_RENDER.md
+databases:
+  - name: avocontrol-db
+    databaseName: avocontrol
+    user: avocontrol
+    plan: basic-256mb          # de pago (~$6 USD/mes). "free" se BORRA a los 30 días: no usar con datos del cliente.
+
+services:
+  - type: web
+    name: avocontrol
+    runtime: docker            # usa el Dockerfile del proyecto
+    plan: starter              # ~$7 USD/mes, siempre encendido. "free" funciona pero se duerme tras 15 min sin uso.
+    autoDeploy: true           # cada git push a la rama principal publica la nueva versión
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: avocontrol-db
+          property: connectionString
+      - key: DJANGO_SECRET_KEY
+        generateValue: true    # Render genera una clave aleatoria
+      - key: USE_X_FORWARDED_FOR
+        value: "true"
+      - key: WEB_CONCURRENCY
+        value: "2"
+      - key: DJANGO_SUPERUSER_EMAIL
+        sync: false            # Render te la pide al crear el Blueprint
+      - key: DJANGO_SUPERUSER_PASSWORD
+        sync: false

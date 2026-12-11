@@ -2,7 +2,7 @@
 Carga datos de demostración:  python manage.py cargar_demo [--reset]
 
 Crea un superadmin, dos empresas (para probar el aislamiento entre tenants),
-sus usuarios y operación de ejemplo del mes en curso. Es idempotente: si ya
+sus usuarios, catálogos, visitas y cortes de la semana actual y la anterior. Es idempotente: si ya
 existen, no duplica. Con --reset borra los datos operativos demo y los recrea.
 """
 from datetime import timedelta
@@ -13,10 +13,12 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.accounts.models import Usuario
-from apps.core.models import Empresa
-from apps.operacion.models import (
-    Compra, Corrida, CorridaCalibre, Embarque, Liquidacion, Productor, Recepcion, TipoCambio,
+from apps.campo.models import (
+    ConfiguracionCampo, Consecutivo, Corredor, Corte, Cuadrilla, Huerta, SemanaCerrada, Transportista, VisitaHuerta,
 )
+from apps.campo.servicios import calcular_costo_cuadrilla, inicio_semana
+from apps.core.models import Cambio, Empresa
+from apps.operacion.models import Productor
 
 PASSWORD_DEMO = "Avocontrol2026!"
 R = Usuario.Rol
@@ -52,8 +54,6 @@ class Command(BaseCommand):
     @transaction.atomic
     def handle(self, *args, reset=False, **opts):
         hoy = timezone.localdate()
-        TipoCambio.objects.update_or_create(fecha=hoy.replace(day=min(11, hoy.day)), defaults={"valor": D("18.3500")})
-
         if not Usuario.objects.filter(email="superadmin@avocontrol.mx").exists():
             Usuario.objects.create_superuser("superadmin@avocontrol.mx", PASSWORD_DEMO)
 
@@ -69,11 +69,11 @@ class Command(BaseCommand):
 
             if reset:
                 self._borrar_operacion(empresa)
-            if reset or creada or not Recepcion.objects.de(empresa).exists():
+            if reset or not Huerta.objects.de(empresa).exists():
                 if datos["slug"] == "valle-uruapan":
-                    self._operacion_uruapan(empresa, hoy)
+                    self._campo_uruapan(empresa, hoy)
                 else:
-                    self._operacion_los_reyes(empresa, hoy)
+                    self._campo_los_reyes(empresa, hoy)
 
         self.stdout.write(self.style.SUCCESS("Datos demo listos."))
         self.stdout.write(f"  Contraseña de todos los usuarios demo: {PASSWORD_DEMO}")
@@ -81,60 +81,81 @@ class Command(BaseCommand):
         self.stdout.write("  consulta@valleuruapan.mx · admin@losreyes.mx")
 
     def _borrar_operacion(self, e):
-        for modelo in (Liquidacion, Embarque, Compra):
+        Cambio.objects.filter(empresa=e).delete()
+        SemanaCerrada.objects.de(e).delete()
+        Corte.objects.de(e).delete()
+        VisitaHuerta.objects.de(e).delete()
+        Huerta.objects.de(e).delete()
+        for modelo in (Corredor, Cuadrilla, Transportista):
             modelo.objects.de(e).delete()
-        Corrida.objects.de(e).delete()
-        Recepcion.objects.de(e).delete()
+        Consecutivo.objects.filter(empresa=e).delete()
         Productor.objects.de(e).delete()
 
-    def _operacion_uruapan(self, e, hoy):
-        dia = lambda n: hoy.replace(day=1) + timedelta(days=n - 1)  # noqa: E731
-        P = Productor.Opinion32D
-        p1 = Productor.objects.create(empresa=e, nombre="Rancho El Durazno, S.P.R.", rfc="RDU090101AA1", opinion_32d=P.POSITIVA)
-        p2 = Productor.objects.create(empresa=e, nombre="Huertas Tancítaro S.P.R. de R.L.", rfc="HTA110505BB2", opinion_32d=P.POSITIVA)
-        p3 = Productor.objects.create(empresa=e, nombre="María Guadalupe Ruiz Alcalá", rfc="RUAG800212CC3", opinion_32d=P.NEGATIVA)
+    def _campo_uruapan(self, e, hoy):
+        """Catálogos, visitas y cortes de la semana actual y la anterior (módulos 1-3)."""
+        p1 = Productor.objects.create(empresa=e, nombre="Rancho El Durazno, S.P.R.", rfc="RDU090101AA1", telefono="452 123 4501")
+        p2 = Productor.objects.create(empresa=e, nombre="Huertas Tancítaro S.P.R. de R.L.", rfc="HTA110505BB2", telefono="425 555 0192")
+        p3 = Productor.objects.create(empresa=e, nombre="María Guadalupe Ruiz Alcalá", rfc="RUAG800212CC3", telefono="354 552 7781")
 
-        a = e.temporada
-        r1 = Recepcion.objects.create(empresa=e, folio=f"LOT-{a}-001", fecha=dia(3), productor=p1, kg_netos=D("8900.00"))
-        r2 = Recepcion.objects.create(empresa=e, folio=f"LOT-{a}-002", fecha=dia(5), productor=p2, kg_netos=D("14340.00"))
-        Recepcion.objects.create(empresa=e, folio=f"LOT-{a}-003", fecha=dia(9), productor=p3, kg_netos=D("6450.00"))
+        h1 = Huerta.objects.create(empresa=e, nombre="El Durazno", productor=p1, municipio="Uruapan",
+                                   domicilio="Camino a Jicalán km 4, Uruapan, Mich.", registro_senasica="MX-UR-0142",
+                                   ubicacion="https://maps.google.com/?q=19.3740,-102.0760", hectareas=D("18.50"))
+        h2 = Huerta.objects.create(empresa=e, nombre="La Cofradía", productor=p2, municipio="Tancítaro",
+                                   domicilio="Brecha La Cofradía s/n, Tancítaro, Mich.", registro_senasica="MX-TA-0877",
+                                   hectareas=D("32.00"))
+        h3 = Huerta.objects.create(empresa=e, nombre="Los Pinos", productor=p3, municipio="Peribán",
+                                   domicilio="Rancho Los Pinos, Peribán, Mich.", hectareas=D("9.75"))
+        Huerta.objects.create(empresa=e, nombre="El Zapote", productor=p1, municipio="Uruapan", domicilio="Col. El Zapote")
 
-        c1 = Corrida.objects.create(empresa=e, recepcion=r1, fecha=dia(4), exportacion_kg=D("6860.00"),
-                                    nacional_kg=D("1260.00"), canica_kg=D("560.00"), merma_kg=D("220.00"))
-        c2 = Corrida.objects.create(empresa=e, recepcion=r2, fecha=dia(6), exportacion_kg=D("11057.20"),
-                                    nacional_kg=D("2020.00"), canica_kg=D("920.00"), merma_kg=D("342.80"))
-        for corrida, reparto in (
-            (c1, {32: "300", 36: "600", 40: "1100", 48: "2100", 60: "1680", 70: "760", 84: "320"}),
-            (c2, {32: "480", 36: "950", 40: "1750", 48: "3380", 60: "2720", 70: "1220", 84: "557.20"}),
-        ):
-            CorridaCalibre.objects.bulk_create(
-                [CorridaCalibre(corrida=corrida, calibre=k, kg=D(v)) for k, v in reparto.items()]
-            )
+        corr = Corredor.objects.create(empresa=e, nombre="Martín Equihua", telefono="452 100 2233")
+        c1 = Cuadrilla.objects.create(empresa=e, nombre="Los Gallos", responsable="Juan Pérez", telefono="452 300 1122")
+        c2 = Cuadrilla.objects.create(empresa=e, nombre="San Lorenzo", responsable="Pedro Chávez", telefono="452 300 4455")
+        t1 = Transportista.objects.create(empresa=e, nombre="Ramón Díaz", camion="Torton · PLC-1234", telefono="452 410 9090")
+        t2 = Transportista.objects.create(empresa=e, nombre="Esteban Ruiz", camion="Rabón · GHT-889", telefono="452 410 7788")
 
-        Embarque.objects.create(empresa=e, folio=f"EMB-{a}-001", fecha=dia(11), cliente="Fresh Harvest Imports LLC",
-                                contenedores=1, importe_usd=D("44375.00"))
+        V = VisitaHuerta.Estado
+        VisitaHuerta.objects.create(empresa=e, fecha=hoy - timedelta(days=5), huerta=h2, responsable="Lucía Pérez",
+                                    toneladas_aprox=D("15"), notas="Pendiente confirmar precio con el corredor.")
+        VisitaHuerta.objects.create(empresa=e, fecha=hoy, huerta=Huerta.objects.de(e).get(nombre="El Zapote"),
+                                    responsable="José Toledo", toneladas_aprox=D("12"), notas="Fruta con buen tamaño, revisar en 3 días.")
+        VisitaHuerta.objects.create(empresa=e, fecha=hoy - timedelta(days=1), huerta=h3, responsable="José Toledo",
+                                    toneladas_aprox=D("6"), estado=V.DESCARTADA, notas="Fruta todavía chica; volver en dos semanas.")
+        v1 = VisitaHuerta.objects.create(empresa=e, fecha=hoy - timedelta(days=9), huerta=h1, responsable="José Toledo",
+                                         toneladas_aprox=D("20"), estado=V.PROGRAMADA)
 
-        Liquidacion.objects.create(empresa=e, folio=f"LIQ-{a}-001", fecha=dia(7), recepcion=r1, total=D("201250.00"),
-                                   pagado=D("201250.00"), cfdi_uuid="6F1C2A1E-3B4D-4E5F-8A9B-1C2D3E4F5A6B")
-        Liquidacion.objects.create(empresa=e, folio=f"LIQ-{a}-002", fecha=dia(10), recepcion=r2, total=D("329325.40"))
+        cfg = ConfiguracionCampo.de(e)
+        admin = Usuario.objects.filter(empresa=e, rol=R.ADMIN).first()
+        lunes = inicio_semana(hoy, cfg.dia_inicio_semana)
+        M = Corte.Modalidad
+        planes = [
+            # (fecha, huerta, cuadrilla, transportista, resultados: (cajas, kg, precio, modalidad, flete) o None)
+            (lunes - timedelta(days=6), h1, c1, t1, (520, "10450.00", "32.00", M.CAJA, "3800.00"), v1),
+            (lunes - timedelta(days=4), h2, c2, t2, (410, "8320.50", "31.50", M.KILO, "4200.00"), None),
+            (lunes, h2, c1, t1, (230, "4890.00", "33.00", M.DIA, "4200.00"), None),
+            (lunes + timedelta(days=1) if hoy > lunes else lunes, h1, c2, t2, (300, "6120.00", "32.50", M.CAJA, "3800.00"), None),
+            (hoy + timedelta(days=1), h2, c1, t1, None, None),
+            (hoy + timedelta(days=2), h3, c2, t2, None, None),
+            (hoy - timedelta(days=1), h1, c1, t2, None, None),
+        ]
+        for fecha, huerta, cua, tra, res, visita in planes:
+            corte = Corte(empresa=e, fecha_corte=fecha, huerta=huerta, corredor=corr, tipo_corte="Exportación",
+                          ubicacion=huerta.ubicacion or huerta.domicilio, bascula="Báscula del empaque",
+                          punto_reunion="Gasolinera salida a Tancítaro, 6:00 a.m.", cuadrilla=cua, transportista=tra,
+                          dias_plazo=8, creado_por=admin, visita=visita)
+            if res:
+                cajas, kg, precio, modalidad, flete = res
+                corte.cajas, corte.kg_netos, corte.precio_kg = cajas, D(kg), D(precio)
+                corte.modalidad_cuadrilla, corte.costo_flete = modalidad, D(flete)
+                corte.costo_cuadrilla, _ = calcular_costo_cuadrilla(cfg, modalidad, cajas, D(kg))
+                corte.estado = Corte.Estado.CORTADO
+                corte.resultados_en = timezone.now()
+            corte.save()
+        SemanaCerrada.objects.create(empresa=e, inicio=lunes - timedelta(days=7), cerrada_por=admin)
 
-        M, Dst = Compra.Metodo, Compra.Destino
-        Compra.objects.create(empresa=e, fecha=dia(2), proveedor="Tarimas y Maderas de Uruapan, S.A. de C.V.",
-                              concepto="Tarimas tratadas NIMF-15", subtotal=D("47500.00"), iva=D("7600.00"),
-                              metodo_pago=M.PUE, destino=Dst.EXPORTACION, cfdi_uuid="A1B2C3D4-0000-4000-8000-000000000001")
-        Compra.objects.create(empresa=e, fecha=dia(8), proveedor="Verificadora Fitosanitaria del Occidente, S.C.",
-                              concepto="Inspección fitosanitaria y certificado", subtotal=D("7000.00"), iva=D("1120.00"),
-                              metodo_pago=M.PUE, destino=Dst.EXPORTACION)
-        Compra.objects.create(empresa=e, fecha=dia(8), proveedor="Empaques Corrugados de Michoacán, S.A. de C.V.",
-                              concepto="6,000 cajas de cartón 25 lb", subtotal=D("90000.00"), iva=D("14400.00"),
-                              metodo_pago=M.PPD, destino=Dst.EXPORTACION, cfdi_uuid="A1B2C3D4-0000-4000-8000-000000000002")
-
-    def _operacion_los_reyes(self, e, hoy):
-        p = Productor.objects.create(empresa=e, nombre="Huerta La Cañada", opinion_32d=Productor.Opinion32D.POSITIVA)
-        r = Recepcion.objects.create(empresa=e, folio=f"LR-{e.temporada}-001", fecha=hoy.replace(day=1), productor=p,
-                                     kg_netos=D("5200.00"))
-        c = Corrida.objects.create(empresa=e, recepcion=r, fecha=hoy.replace(day=1), exportacion_kg=D("4100.00"),
-                                   nacional_kg=D("700.00"), canica_kg=D("300.00"), merma_kg=D("100.00"))
-        CorridaCalibre.objects.bulk_create([
-            CorridaCalibre(corrida=c, calibre=k, kg=D(v)) for k, v in {48: "1800", 60: "1500", 70: "800"}.items()
-        ])
+    def _campo_los_reyes(self, e, hoy):
+        """Datos mínimos de la segunda empresa (sirven para comprobar el aislamiento)."""
+        p = Productor.objects.create(empresa=e, nombre="Huerta La Cañada (productor)")
+        h = Huerta.objects.create(empresa=e, nombre="La Cañada", productor=p, municipio="Los Reyes")
+        Corte.objects.create(empresa=e, fecha_corte=hoy, huerta=h, estado=Corte.Estado.CORTADO, cajas=100,
+                             kg_netos=D("2100.00"), precio_kg=D("30.00"), modalidad_cuadrilla=Corte.Modalidad.CAJA,
+                             costo_cuadrilla=D("4700.00"), costo_flete=D("2500.00"))

@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}Huertas visitadas{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1 class="page-title">1. Huertas visitadas</h1>
+    <p class="page-sub">Huertas que se revisaron. Las que se programan pasan a «Programación de cortes».</p>
+  </div>
+  {% if user.puede_editar %}<a class="btn btn-primary" href="{% url 'campo:visita_nueva' %}">{% icon "plus" %} Registrar visita</a>{% endif %}
+</div>
+
+<nav class="tabs">
+  {% for t in tabs %}<a href="?estado={{ t.val }}" class="{% if estado == t.val %}on{% endif %}">{{ t.lbl }}{% if t.n is not None %}<span class="n">{{ t.n }}</span>{% endif %}</a>{% endfor %}
+</nav>
+
+<div class="card">
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>Fecha</th><th>Huerta</th><th>Domicilio</th><th>Responsable</th><th class="num">Ton. aprox.</th><th>Estado</th><th></th></tr></thead>
+      <tbody>
+      {% for v in visitas %}
+        <tr>
+          <td class="mono">{{ v.fecha|date:"d/m/Y" }}</td>
+          <td><b>{{ v.huerta }}</b><div class="muted" style="font-size:13px">{{ v.huerta.productor }}</div></td>
+          <td class="muted">{{ v.huerta.domicilio|default:v.huerta.municipio|default:"—" }}</td>
+          <td>{{ v.responsable }}</td>
+          <td class="num mono">{{ v.toneladas_aprox|num }}</td>
+          <td><span class="tag {% if v.estado == 'programada' %}tag--ok{% elif v.estado == 'pendiente' %}tag--warn{% else %}tag--muted{% endif %}">{{ v.get_estado_display }}</span></td>
+          <td>
+            {% if user.puede_editar %}
+            <div class="row-actions">
+              {% if v.estado == "pendiente" %}
+                <a class="btn btn-primary btn-sm" href="{% url 'campo:corte_nuevo' %}?visita={{ v.pk }}">{% icon "calendar" 14 %} Programar corte</a>
+                <form method="post" action="{% url 'campo:visita_descartar' v.pk %}">{% csrf_token %}
+                  <button class="btn btn-ghost btn-sm" type="submit">No se programa</button></form>
+              {% endif %}
+              <a class="btn btn-ghost btn-sm" href="{% url 'campo:visita_editar' v.pk %}">{% icon "pencil" 14 %}</a>
+            </div>
+            {% endif %}
+          </td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="7" class="empty">No hay visitas en esta vista.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

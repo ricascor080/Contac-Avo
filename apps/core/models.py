@@ -59,3 +59,23 @@ class TenantModel(models.Model):
 
     class Meta:
         abstract = True
+
+
+class Cambio(models.Model):
+    """
+    Historial de cambios de registros de negocio (quién cambió qué y cuándo).
+    Se usa en registros que afectan pagos (cortes, liquidaciones, ...).
+    Escribir con apps.core.historial.registrar_cambio().
+    """
+
+    empresa = models.ForeignKey(Empresa, on_delete=models.CASCADE, related_name="+")
+    usuario = models.ForeignKey("accounts.Usuario", on_delete=models.SET_NULL, null=True, related_name="+")
+    fecha = models.DateTimeField(auto_now_add=True, db_index=True)
+    modelo = models.CharField(max_length=60)
+    objeto_id = models.PositiveBigIntegerField()
+    accion = models.CharField(max_length=40)
+    detalle = models.JSONField(default=dict, blank=True)
+
+    class Meta:
+        ordering = ["-fecha"]
+        indexes = [models.Index(fields=["empresa", "modelo", "objeto_id"])]

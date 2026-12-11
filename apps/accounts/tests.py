@@ -124,3 +124,18 @@ class RolesYAislamientoTests(Base):
     def test_admin_de_empresa_no_ve_plataforma(self):
         self.entrar("admin@valleuruapan.mx")
         self.assertEqual(self.client.get(reverse("core:empresas")).status_code, 403)
+
+
+class SuperadminDespliegueTests(TestCase):
+    """El contenedor crea el superadmin con `createsuperuser --noinput` y variables de entorno."""
+
+    def test_createsuperuser_noinput_con_variables(self):
+        from unittest import mock
+
+        with mock.patch.dict("os.environ", {"DJANGO_SUPERUSER_EMAIL": "Dueno@Ejemplo.mx",
+                                            "DJANGO_SUPERUSER_PASSWORD": "UnaClaveMuyLarga#2026"}):
+            call_command("createsuperuser", interactive=False, stdout=io.StringIO())
+        u = Usuario.objects.get(email="dueno@ejemplo.mx")
+        self.assertTrue(u.es_superadmin)
+        self.assertIsNone(u.empresa)
+        self.assertTrue(u.check_password("UnaClaveMuyLarga#2026"))

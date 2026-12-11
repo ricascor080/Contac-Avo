@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}Corte {{ corte.folio }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1 class="page-title"><span class="mono">{{ corte.folio }}</span>
+      <span class="tag {% if corte.estado == 'cortado' %}tag--ok{% elif corte.estado == 'programado' %}tag--warn{% else %}tag--muted{% endif %}" style="vertical-align:middle;font-size:14px">{{ corte.get_estado_display }}</span></h1>
+    <p class="page-sub">{{ corte.huerta }} · {{ corte.productor }} · corte el {{ corte.fecha_corte|date:"l d \d\e F Y" }}</p>
+  </div>
+  <div class="page-actions">
+    <a class="btn btn-ghost" href="{% url 'campo:cortes' %}">{% icon "arrow-left" 16 %} Cortes</a>
+    {% if editable and user.puede_editar %}
+      <a class="btn btn-ghost" href="{% url 'campo:corte_editar' corte.pk %}">{% icon "pencil" 16 %} Editar programación</a>
+      <a class="btn btn-primary" href="{% url 'campo:corte_resultados' corte.pk %}">{% if corte.estado == "cortado" %}{% icon "pencil" 16 %} Editar resultados{% else %}Capturar resultados{% endif %}</a>
+    {% endif %}
+  </div>
+</div>
+
+{% if semana_cerrada %}
+  <div class="aviso">{% icon "lock" 18 %}<span>La semana de este corte está cerrada desde el {{ semana_cerrada.cerrada_en|date:"d/m/Y H:i" }} ({{ semana_cerrada.cerrada_por.nombre|default:"—" }}). Para corregirlo, un administrador debe reabrirla en «Cuadrillas y fletes».</span></div>
+{% endif %}
+
+<div class="layout-2">
+  <div class="stack-gap">
+    <section class="card">
+      <h2 class="card-title">Programación para compartir
+        <button type="button" class="btn btn-primary btn-sm" id="btn-compartir" data-folio="{{ corte.folio }}">{% icon "share" 14 %} Compartir imagen</button></h2>
+
+      <div class="share-card" id="tarjeta-corte">
+        <div class="share-head">
+          <div><div class="t">Programación de corte</div><div class="f">{{ corte.folio }}</div></div>
+          <div class="d">{{ corte.fecha_corte|date:"l" }}<b>{{ corte.fecha_corte|date:"d/m/Y" }}</b></div>
+        </div>
+        <div class="share-body">
+          <div><div class="l">Huerta</div><div class="v">{{ corte.huerta }}</div></div>
+          <div><div class="l">Productor</div><div class="v">{{ corte.productor }}</div></div>
+          <div class="full"><div class="l">Ubicación de la huerta</div><div class="v">{{ corte.ubicacion|default:"—" }}</div></div>
+          <div><div class="l">Tipo de corte</div><div class="v">{{ corte.tipo_corte|default:"—" }}</div></div>
+          <div><div class="l">Corredor</div><div class="v">{{ corte.corredor|default:"—" }}{% if corte.corredor.telefono %}<small>{{ corte.corredor.telefono }}</small>{% endif %}</div></div>
+          <div><div class="l">Báscula</div><div class="v">{{ corte.bascula|default:"—" }}</div></div>
+          <div><div class="l">Punto de reunión</div><div class="v">{{ corte.punto_reunion|default:"—" }}</div></div>
+          <div><div class="l">Cuadrilla</div><div class="v">{{ corte.cuadrilla|default:"—" }}{% if corte.cuadrilla.telefono %}<small>Tel. {{ corte.cuadrilla.telefono }}</small>{% endif %}</div></div>
+          <div><div class="l">Camión / chofer</div><div class="v">{{ corte.transportista|default:"—" }}{% if corte.transportista.telefono %}<small>Tel. {{ corte.transportista.telefono }}</small>{% endif %}</div></div>
+          {% if corte.notas %}<div class="full"><div class="l">Notas</div><div class="v" style="font-weight:500">{{ corte.notas|linebreaksbr }}</div></div>{% endif %}
+        </div>
+        <div class="share-foot"><span>{{ empresa.nombre }}</span><span>AvoControl ERP</span></div>
+      </div>
+    </section>
+  </div>
+
+  <div class="stack-gap">
+    <section class="card">
+      <h2 class="card-title">Resultados del corte</h2>
+      {% if corte.estado == "cortado" %}
+      <dl class="kv">
+        <dt># cajas</dt><dd class="mono">{{ corte.cajas|num:0 }}</dd>
+        <dt>Kg netos</dt><dd class="mono">{{ corte.kg_netos|num }} kg</dd>
+        <dt>Precio por kg</dt><dd class="mono">{{ corte.precio_kg|money }}</dd>
+        <dt>Importe de fruta</dt><dd class="mono"><b>{{ corte.importe_fruta|money }}</b></dd>
+        <dt>Nota de báscula</dt><dd>{{ corte.nota_bascula|default:"—" }}</dd>
+        <dt>Cuadrilla</dt><dd class="mono">{{ corte.costo_cuadrilla|money }} <span class="tag tag--muted">{{ corte.get_modalidad_cuadrilla_display }}</span>{% if corte.costo_cuadrilla_manual %} <span class="tag tag--warn">Manual</span>{% endif %}</dd>
+        <dt>Flete</dt><dd class="mono">{{ corte.costo_flete|money }}</dd>
+        <dt>Días de plazo</dt><dd>{{ corte.dias_plazo|default:"—" }}</dd>
+      </dl>
+      {% elif corte.estado == "programado" %}
+        <p class="muted" style="margin:0">Aún sin resultados. Cuando la fruta pase por báscula, captura kg netos, cajas, precio, cuadrilla y flete.</p>
+      {% else %}
+        <p class="muted" style="margin:0">Corte cancelado.</p>
+      {% endif %}
+      {% if corte.estado == "programado" and editable and user.puede_editar %}
+      <form method="post" action="{% url 'campo:corte_cancelar' corte.pk %}" style="margin-top:16px;display:flex;gap:8px;flex-wrap:wrap"
+            onsubmit="return confirm('¿Cancelar el corte {{ corte.folio }}? El folio no se reutiliza.')">{% csrf_token %}
+        <input class="input" name="motivo" placeholder="Motivo de cancelación" style="flex:1;min-width:180px;height:32px">
+        <button class="btn btn-danger btn-sm" type="submit">{% icon "x" 14 %} Cancelar corte</button>
+      </form>
+      {% endif %}
+    </section>
+
+    <section class="card">
+      <h2 class="card-title">Historial de cambios</h2>
+      <ul class="hist">
+        {% for h in historial %}
+        <li><b>{{ h.accion|capfirst }}</b> <span class="meta">· {{ h.usuario.nombre|default:"—" }} · {{ h.fecha|date:"d/m/Y H:i" }}</span>
+          {% if h.detalle %}<ul class="cambios">{% for campo, v in h.detalle.items %}<li>{{ campo }}: {% if v.0 %}<s>{{ v.0 }}</s> → {% endif %}{{ v.1 }}</li>{% endfor %}</ul>{% endif %}</li>
+        {% empty %}<li class="muted">Sin cambios registrados.</li>{% endfor %}
+      </ul>
+    </section>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<script>
+document.getElementById("btn-compartir").addEventListener("click", async function () {
+  var btn = this, folio = btn.dataset.folio;
+  btn.disabled = true;
+  try {
+    var canvas = await html2canvas(document.getElementById("tarjeta-corte"), { scale: 2, backgroundColor: "#ffffff" });
+    var blob = await new Promise(function (r) { canvas.toBlob(r, "image/png"); });
+    var file = new File([blob], "programacion-" + folio + ".png", { type: "image/png" });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({ files: [file], title: "Programación de corte " + folio });   // celular: WhatsApp, etc.
+    } else {
+      var a = document.createElement("a");                                                   // escritorio: descarga
+      a.href = URL.createObjectURL(blob); a.download = file.name; a.click();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+    }
+  } catch (e) {
+    if (e.name !== "AbortError") alert("No se pudo generar la imagen: " + e.message);
+  } finally { btn.disabled = false; }
+});
+</script>
+{% endblock %}

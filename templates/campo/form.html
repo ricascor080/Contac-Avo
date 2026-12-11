@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}{{ titulo }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1 class="page-title">{{ titulo }}</h1>
+    {% if subtitulo %}<p class="page-sub">{{ subtitulo }}</p>{% endif %}
+  </div>
+  <a class="btn btn-ghost" href="{{ volver }}">{% icon "arrow-left" 16 %} Volver</a>
+</div>
+
+<div class="{% block layout %}{% endblock %}">
+<form method="post" class="card form-card" novalidate>
+  {% csrf_token %}
+  {% if nota %}<div class="aviso info">{% icon "alert" 18 %}<span>{{ nota }}</span></div>{% endif %}
+  {% for e in form.non_field_errors %}<div class="login-alert">{{ e }}</div>{% endfor %}
+  <div class="form-grid">
+    {% for f in form.visible_fields %}
+      {% if f.field.widget.input_type == "radio" or f.field.widget.attrs.rows or f.field.widget.input_type == "checkbox" %}
+        {% include "partials/field.html" with f=f cls="full" %}
+      {% else %}
+        {% include "partials/field.html" with f=f %}
+      {% endif %}
+    {% endfor %}
+  </div>
+  {% block extra_form %}{% endblock %}
+  <div class="form-actions">
+    <a class="btn btn-ghost" href="{{ volver }}">Cancelar</a>
+    <button class="btn btn-primary" type="submit">Guardar</button>
+  </div>
+</form>
+{% block aside %}{% endblock %}
+</div>
+{% endblock %}

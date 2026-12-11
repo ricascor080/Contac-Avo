@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}Cuadrillas y fletes{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1 class="page-title">3. Cuadrillas y fletes</h1>
+    <p class="page-sub">Costos de corte de la semana, calculados en automático con los resultados de cada corte.</p>
+  </div>
+  <div class="page-actions no-print">
+    <button class="btn btn-ghost" type="button" onclick="window.print()">Imprimir</button>
+    {% if user.rol == "admin" or user.es_superadmin %}
+      {% if cerrada %}
+        <form method="post" action="{% url 'campo:semana_abrir' %}" onsubmit="return confirm('¿Reabrir la semana para correcciones?')">{% csrf_token %}
+          <input type="hidden" name="fecha" value="{{ inicio|date:'Y-m-d' }}">
+          <button class="btn btn-ghost" type="submit">{% icon "unlock" 16 %} Abrir semana</button></form>
+      {% else %}
+        <form method="post" action="{% url 'campo:semana_cerrar' %}" onsubmit="return confirm('¿Cerrar la semana? Sus cortes ya no se podrán editar.')">{% csrf_token %}
+          <input type="hidden" name="fecha" value="{{ inicio|date:'Y-m-d' }}">
+          <button class="btn btn-primary" type="submit">{% icon "lock" 16 %} Cerrar semana</button></form>
+      {% endif %}
+    {% endif %}
+  </div>
+</div>
+
+<form class="week-bar no-print" method="get">
+  <a class="btn btn-ghost btn-sm" href="?fecha={{ anterior|date:'Y-m-d' }}" aria-label="Semana anterior">{% icon "chevron-left" 16 %}</a>
+  <div class="week-title"><span class="muted">Semana</span><b class="mono">{{ inicio|date:"d/m/Y" }} – {{ fin|date:"d/m/Y" }}</b></div>
+  <a class="btn btn-ghost btn-sm" href="?fecha={{ siguiente|date:'Y-m-d' }}" aria-label="Semana siguiente">{% icon "chevron-right" 16 %}</a>
+  <input class="week-date" type="date" name="fecha" value="{{ inicio|date:'Y-m-d' }}" onchange="this.form.submit()" aria-label="Ir a la semana de">
+  {% if cerrada %}<span class="tag tag--crit">{% icon "lock" 13 %} Cerrada · {{ cerrada.cerrada_por.nombre|default:"—" }} · {{ cerrada.cerrada_en|date:"d/m H:i" }}</span>
+  {% else %}<span class="tag tag--ok">Abierta</span>{% endif %}
+  {% if r.programados %}<span class="tag tag--warn">{{ r.programados }} corte{{ r.programados|pluralize }} sin resultados</span>{% endif %}
+</form>
+
+<section class="kpis k4">
+  <article class="card kpi compact kpi--primary"><div class="kpi-head"><span class="kpi-label">Kg netos cortados</span>{% icon "scale" %}</div>
+    <div class="kpi-value">{{ r.totales.kg|num }}</div><div class="kpi-foot">{{ r.totales.n }} corte{{ r.totales.n|pluralize }} · {{ r.totales.cajas|num:0 }} cajas</div></article>
+  <article class="card kpi compact"><div class="kpi-head"><span class="kpi-label">Total cuadrillas</span>{% icon "users" %}</div>
+    <div class="kpi-value">{{ r.totales.cuadrilla|money }}</div><div class="kpi-foot">Pago a cuadrillas de la semana</div></article>
+  <article class="card kpi compact"><div class="kpi-head"><span class="kpi-label">Total fletes</span>{% icon "truck" %}</div>
+    <div class="kpi-value">{{ r.totales.flete|money }}</div><div class="kpi-foot">Pago a transportistas</div></article>
+  <article class="card kpi compact"><div class="kpi-head"><span class="kpi-label">Costo de fruta</span>{% icon "dollar" %}</div>
+    <div class="kpi-value">{{ r.totales.fruta|money }}</div><div class="kpi-foot">Kg × precio de cada corte</div></article>
+</section>
+
+<section class="card" style="margin-bottom:18px">
+  <h2 class="card-title">Detalle por corte</h2>
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>Fecha</th><th>Folio</th><th>Huerta</th><th>Cuadrilla</th><th class="num">Kg netos</th><th class="num">Costo cuadrilla</th>
+        <th>Chofer</th><th class="num">Costo flete</th><th class="num">Total</th><th class="no-print"></th></tr></thead>
+      <tbody>
+      {% for c in r.cortes %}
+        <tr>
+          <td class="mono">{{ c.fecha_corte|date:"D d/m" }}</td>
+          <td><a class="folio" href="{% url 'campo:corte' c.pk %}">{{ c.folio }}</a></td>
+          <td>{{ c.huerta }}</td>
+          <td>{{ c.cuadrilla|default:"—" }} <span class="muted" style="font-size:12.5px">{{ c.get_modalidad_cuadrilla_display }}</span></td>
+          <td class="num mono">{{ c.kg_netos|num }}</td>
+          <td class="num mono">{{ c.costo_cuadrilla|money }}{% if c.costo_cuadrilla_manual %} <span class="tag tag--warn" title="Monto capturado a mano">M</span>{% endif %}</td>
+          <td>{{ c.transportista.nombre|default:"—" }}</td>
+          <td class="num mono">{{ c.costo_flete|money }}</td>
+          <td class="num mono"><b>{{ c.costo_total_campo|money }}</b></td>
+          <td class="no-print">{% if not cerrada and user.puede_editar %}<a class="btn btn-ghost btn-sm" href="{% url 'campo:corte_resultados' c.pk %}">{% icon "pencil" 14 %} Editar</a>{% endif %}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="10" class="empty">Sin cortes con resultados en esta semana.</td></tr>
+      {% endfor %}
+      </tbody>
+      {% if r.cortes %}
+      <tfoot><tr><td colspan="4">Totales</td><td class="num mono">{{ r.totales.kg|num }}</td><td class="num mono">{{ r.totales.cuadrilla|money }}</td>
+        <td></td><td class="num mono">{{ r.totales.flete|money }}</td><td class="num mono">{{ r.totales.campo|money }}</td><td class="no-print"></td></tr></tfoot>
+      {% endif %}
+    </table>
+  </div>
+</section>
+
+<div class="grid-2 equal">
+  <section class="card">
+    <h2 class="card-title">Por cuadrilla</h2>
+    <div class="table-wrap"><table class="table">
+      <thead><tr><th>Cuadrilla</th><th class="num">Cortes</th><th class="num">Kg</th><th class="num">A pagar</th></tr></thead>
+      <tbody>{% for g in r.por_cuadrilla %}<tr><td>{{ g.nombre }}</td><td class="num mono">{{ g.n }}</td><td class="num mono">{{ g.kg|num }}</td><td class="num mono"><b>{{ g.monto|money }}</b></td></tr>
+      {% empty %}<tr><td colspan="4" class="empty">—</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </section>
+  <section class="card">
+    <h2 class="card-title">Por transportista</h2>
+    <div class="table-wrap"><table class="table">
+      <thead><tr><th>Chofer / camión</th><th class="num">Viajes</th><th class="num">Kg</th><th class="num">A pagar</th></tr></thead>
+      <tbody>{% for g in r.por_transportista %}<tr><td>{{ g.nombre }}</td><td class="num mono">{{ g.n }}</td><td class="num mono">{{ g.kg|num }}</td><td class="num mono"><b>{{ g.monto|money }}</b></td></tr>
+      {% empty %}<tr><td colspan="4" class="empty">—</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </section>
+</div>
+
+{% if cerradas %}
+<section class="card no-print">
+  <h2 class="card-title">Semanas cerradas recientes</h2>
+  <ul class="hist">{% for s in cerradas %}<li><a href="?fecha={{ s.inicio|date:'Y-m-d' }}" class="mono">{{ s.inicio|date:"d/m/Y" }}</a> <span class="meta">· cerrada por {{ s.cerrada_por.nombre|default:"—" }} el {{ s.cerrada_en|date:"d/m/Y H:i" }}</span></li>{% endfor %}</ul>
+</section>
+{% endif %}
+{% endblock %}

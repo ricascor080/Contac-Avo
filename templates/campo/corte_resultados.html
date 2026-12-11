@@ -1,0 +1,68 @@
+{% extends "campo/form.html" %}
+{% load ui l10n %}
+{% block layout %}layout-2{% endblock %}
+
+{% block extra_form %}
+<div class="calc" id="calc" style="margin-top:18px"
+     data-precio-caja="{{ cfg.precio_caja|unlocalize }}" data-vehiculo-caja="{{ cfg.vehiculo_caja|unlocalize }}"
+     data-precio-kilo="{{ cfg.precio_kilo|unlocalize }}" data-vehiculo-kilo="{{ cfg.vehiculo_kilo|unlocalize }}"
+     data-tarifa-dia="{{ cfg.tarifa_dia|unlocalize }}" data-vehiculo-dia="{{ cfg.vehiculo_dia|unlocalize }}" data-kg-min-dia="{{ cfg.kg_minimo_dia|unlocalize }}">
+  <div>Costo sugerido de cuadrilla: <b id="calc-sugerido">—</b> <span id="calc-formula" class="muted"></span></div>
+  <div>Importe de fruta (kg × precio): <b id="calc-fruta">—</b></div>
+  <div id="calc-aviso" style="color:var(--warn);margin-top:4px"></div>
+</div>
+{% endblock %}
+
+{% block aside %}
+<aside class="card">
+  <h2 class="card-title">Programación {{ corte.folio }}</h2>
+  <dl class="kv">
+    <dt>Fecha de corte</dt><dd>{{ corte.fecha_corte|date:"d/m/Y" }}</dd>
+    <dt>Huerta</dt><dd>{{ corte.huerta }}</dd>
+    <dt>Productor</dt><dd>{{ corte.productor }}</dd>
+    <dt>Cuadrilla</dt><dd>{{ corte.cuadrilla|default:"—" }}</dd>
+    <dt>Camión / chofer</dt><dd>{{ corte.transportista|default:"—" }}</dd>
+  </dl>
+  <h2 class="card-title" style="margin-top:22px">Tarifas de cuadrilla vigentes</h2>
+  <dl class="kv">
+    <dt>Por caja</dt><dd class="mono">{{ cfg.precio_caja|money }} × caja + {{ cfg.vehiculo_caja|money }}</dd>
+    <dt>Por kilo</dt><dd class="mono">{{ cfg.precio_kilo|money:4 }} × kg + {{ cfg.vehiculo_kilo|money }}</dd>
+    <dt>Por día</dt><dd class="mono">{{ cfg.tarifa_dia|money }} + {{ cfg.vehiculo_dia|money }} <span class="muted">(mín. {{ cfg.kg_minimo_dia|num:0 }} kg)</span></dd>
+  </dl>
+  {% if user.rol == "admin" or user.es_superadmin %}<p style="margin:14px 0 0"><a href="{% url 'campo:configuracion' %}">Cambiar tarifas</a></p>{% endif %}
+</aside>
+
+<script>
+(function () {
+  var box = document.getElementById("calc"), d = box.dataset;
+  var f = function (n) { return document.querySelector("[name=" + n + "]"); };
+  var costo = f("costo_cuadrilla"), editadoAMano = costo.value !== "";
+  var ultimoSugerido = null;
+  var mx = function (v) { return "$" + v.toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+
+  function calcular() {
+    var cajas = parseFloat(f("cajas").value) || 0, kg = parseFloat(f("kg_netos").value) || 0;
+    var precio = parseFloat(f("precio_kg").value) || 0;
+    var m = (document.querySelector("[name=modalidad_cuadrilla]:checked") || {}).value;
+    var s = null, formula = "", aviso = "";
+    if (m === "caja") { s = cajas * +d.precioCaja + +d.vehiculoCaja; formula = "(" + cajas + " cajas × " + mx(+d.precioCaja) + " + vehículo)"; }
+    if (m === "kilo") { s = kg * +d.precioKilo + +d.vehiculoKilo; formula = "(" + kg.toLocaleString("es-MX") + " kg × " + d.precioKilo + " + vehículo)"; }
+    if (m === "dia")  { s = +d.tarifaDia + +d.vehiculoDia; formula = "(tarifa por día + vehículo)";
+                        if (kg && kg < +d.kgMinDia) aviso = "Se cortaron menos kg que el mínimo por día (" + (+d.kgMinDia).toLocaleString("es-MX") + " kg)."; }
+    document.getElementById("calc-sugerido").textContent = s === null ? "elige cómo se paga" : mx(s);
+    document.getElementById("calc-formula").textContent = formula;
+    document.getElementById("calc-fruta").textContent = kg && precio ? mx(kg * precio) : "—";
+    document.getElementById("calc-aviso").textContent = aviso;
+    // Rellena el costo con el sugerido salvo que el usuario lo haya escrito a mano
+    if (s !== null && (!editadoAMano || costo.value === "" || parseFloat(costo.value) === ultimoSugerido)) {
+      costo.value = s.toFixed(2); editadoAMano = false;
+    }
+    ultimoSugerido = s === null ? null : +s.toFixed(2);
+  }
+  costo.addEventListener("input", function () { editadoAMano = true; });
+  document.querySelector("form").addEventListener("input", function (e) { if (e.target !== costo) calcular(); });
+  document.querySelector("form").addEventListener("change", calcular);
+  calcular();
+})();
+</script>
+{% endblock %}

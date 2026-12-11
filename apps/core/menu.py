@@ -1,6 +1,8 @@
 """
-Definición del menú lateral. Para agregar un módulo nuevo:
-  1. Agrega aquí su entrada (url = nombre de ruta de Django, o slug = módulo en construcción).
+Definición del menú lateral, ordenado según el flujo del proceso (ver docs §9).
+
+Para agregar un módulo nuevo:
+  1. Agrega aquí su entrada (url = nombre de ruta de Django [+ args], o slug = módulo en construcción).
   2. Cuando el módulo exista, cambia `slug` por `url`.
 `roles` vacío = visible para todos los roles.
 """
@@ -10,26 +12,32 @@ ADMIN = ("admin",)
 MENU = [
     ("General", [
         {"label": "Dashboard", "icon": "dashboard", "url": "dashboard:inicio"},
-        {"label": "Configuración de giro", "icon": "sliders", "slug": "configuracion-giro", "roles": ADMIN},
+        {"label": "Configuración", "icon": "sliders", "url": "campo:configuracion", "roles": ADMIN},
     ]),
     ("Catálogos", [
-        {"label": "Productores", "icon": "users", "slug": "productores"},
-        {"label": "Anticipos y habilitaciones", "icon": "banknote", "slug": "anticipos"},
-        {"label": "Huertas", "icon": "sprout", "slug": "huertas"},
+        {"label": "Productores", "icon": "users", "url": "campo:catalogo", "args": ["productores"]},
+        {"label": "Huertas", "icon": "sprout", "url": "campo:catalogo", "args": ["huertas"]},
+        {"label": "Corredores", "icon": "user", "url": "campo:catalogo", "args": ["corredores"]},
+        {"label": "Cuadrillas", "icon": "users", "url": "campo:catalogo", "args": ["cuadrillas"]},
+        {"label": "Transportistas", "icon": "truck", "url": "campo:catalogo", "args": ["transportistas"]},
         {"label": "Clientes", "icon": "user", "slug": "clientes"},
-        {"label": "Materiales de empaque", "icon": "package", "slug": "materiales"},
     ]),
-    ("Operación", [
-        {"label": "Recepción en báscula", "icon": "scale", "slug": "recepcion"},
-        {"label": "Corridas de empaque", "icon": "box", "slug": "corridas"},
-        {"label": "Liquidaciones", "icon": "dollar", "slug": "liquidaciones"},
-        {"label": "Cámaras y tarimas", "icon": "snowflake", "slug": "camaras"},
-        {"label": "Embarques", "icon": "ship", "slug": "embarques"},
-        {"label": "Compras y gastos", "icon": "receipt", "slug": "compras"},
+    ("Campo", [
+        {"label": "1. Huertas visitadas", "icon": "map", "url": "campo:visitas"},
+        {"label": "2. Programación de cortes", "icon": "calendar", "url": "campo:cortes"},
+        {"label": "3. Cuadrillas y fletes", "icon": "scale", "url": "campo:cuadrillas_fletes"},
     ]),
-    ("Fiscal y costos", [
-        {"label": "Costeo por embarque", "icon": "calculator", "slug": "costeo"},
-        {"label": "Cédula fiscal export.", "icon": "clipboard", "slug": "cedula-fiscal"},
+    ("Empaque", [
+        {"label": "4. Facturación", "icon": "receipt", "slug": "facturacion"},
+        {"label": "5. Operaciones empaque", "icon": "box", "slug": "operaciones-empaque"},
+    ]),
+    ("Almacén y despacho", [
+        {"label": "6.1 Materiales", "icon": "package", "slug": "materiales"},
+        {"label": "6.2 Acomodo de tarimas", "icon": "snowflake", "slug": "acomodo-tarimas"},
+        {"label": "6.3 Despacho y embarque", "icon": "ship", "slug": "despacho-embarque"},
+    ]),
+    ("Resultados", [
+        {"label": "7. Cierre semanal", "icon": "calculator", "slug": "cierre-semanal"},
     ]),
     ("Administración", [
         {"label": "Usuarios", "icon": "shield", "url": "accounts:usuarios", "roles": ADMIN},
@@ -37,7 +45,7 @@ MENU = [
     ]),
 ]
 
-# Módulos aún no construidos: slug -> título (se usa en la página "en construcción")
+# Módulos aún no construidos: slug -> título (se usa en la página "en construcción").
 MODULOS_PENDIENTES = {
     item["slug"]: item["label"]
     for _, items in MENU

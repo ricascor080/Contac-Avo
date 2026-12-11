@@ -1,4 +1,4 @@
-"""Variables disponibles en todas las plantillas: menú filtrado por rol y tipo de cambio."""
+"""Variables disponibles en todas las plantillas: menú filtrado por rol y semana en curso."""
 from django.urls import reverse
 
 from .menu import MENU
@@ -17,16 +17,23 @@ def erp(request):
             roles = item.get("roles")
             if roles and not user.tiene_rol(*roles):
                 continue
-            href = reverse(item["url"]) if "url" in item else reverse("core:modulo", args=[item["slug"]])
+            if "url" in item:
+                href = reverse(item["url"], args=item.get("args", []))
+            else:
+                href = reverse("core:modulo", args=[item["slug"]])
             activo = path == href if href == "/" else path.startswith(href)
             visibles.append({**item, "href": href, "activo": activo})
         if visibles:
             secciones.append({"titulo": titulo, "items": visibles})
 
-    from apps.operacion.models import TipoCambio
+    empresa = getattr(request, "empresa", None)
+    semana = None
+    if empresa:
+        from django.utils import timezone
 
-    return {
-        "menu": secciones,
-        "empresa": getattr(request, "empresa", None),
-        "tipo_cambio": TipoCambio.objects.order_by("-fecha").first(),
-    }
+        from apps.campo.servicios import semana_cerrada, semana_de
+
+        inicio, fin = semana_de(empresa, timezone.localdate())
+        semana = {"inicio": inicio, "fin": fin, "cerrada": bool(semana_cerrada(empresa, inicio))}
+
+    return {"menu": secciones, "empresa": empresa, "semana_actual": semana}

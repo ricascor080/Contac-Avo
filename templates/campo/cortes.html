@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}Programación de cortes{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1 class="page-title">2. Programación de cortes</h1>
+    <p class="page-sub">Cada corte es un lote con folio único. Fase 1: programar · Fase 2: capturar resultados.</p>
+  </div>
+  {% if user.puede_editar %}<a class="btn btn-primary" href="{% url 'campo:corte_nuevo' %}">{% icon "plus" %} Programar corte</a>{% endif %}
+</div>
+
+<nav class="tabs">
+  {% for t in tabs %}<a href="?estado={{ t.val }}" class="{% if estado == t.val %}on{% endif %}">{{ t.lbl }}{% if t.n is not None %}<span class="n">{{ t.n }}</span>{% endif %}</a>{% endfor %}
+</nav>
+
+<form class="toolbar" method="get">
+  <input type="hidden" name="estado" value="{{ estado }}">
+  <div class="grow"><label for="q">Buscar</label>
+    <div class="search">{% icon "search" 16 %}<input id="q" name="q" value="{{ q }}" placeholder="Folio, huerta o productor"></div></div>
+  <div><label for="desde">Desde</label><input type="date" id="desde" name="desde" value="{{ desde }}"></div>
+  <div><label for="hasta">Hasta</label><input type="date" id="hasta" name="hasta" value="{{ hasta }}"></div>
+  <button class="btn btn-primary" type="submit">Filtrar</button>
+  {% if q or desde or hasta %}<a class="limpiar" href="?estado={{ estado }}">Limpiar</a>{% endif %}
+</form>
+
+<div class="card">
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>Folio</th><th>Fecha corte</th><th>Huerta / productor</th><th>Cuadrilla</th><th>Camión / chofer</th>
+        <th class="num">Kg netos</th><th>Estado</th><th></th></tr></thead>
+      <tbody>
+      {% for c in cortes %}
+        <tr>
+          <td><a class="folio" href="{% url 'campo:corte' c.pk %}">{{ c.folio }}</a></td>
+          <td class="mono">{{ c.fecha_corte|date:"D d/m/Y" }}</td>
+          <td><b>{{ c.huerta }}</b><div class="muted" style="font-size:13px">{{ c.productor }}</div></td>
+          <td>{{ c.cuadrilla|default:"—" }}</td>
+          <td>{{ c.transportista|default:"—" }}</td>
+          <td class="num mono">{% if c.kg_netos is not None %}{{ c.kg_netos|num }}{% else %}<span class="muted">—</span>{% endif %}</td>
+          <td><span class="tag {% if c.estado == 'cortado' %}tag--ok{% elif c.estado == 'programado' %}tag--warn{% else %}tag--muted{% endif %}">{{ c.get_estado_display }}</span></td>
+          <td><div class="row-actions">
+            {% if c.estado == "programado" and user.puede_editar %}<a class="btn btn-primary btn-sm" href="{% url 'campo:corte_resultados' c.pk %}">Capturar resultados</a>{% endif %}
+            <a class="btn btn-ghost btn-sm" href="{% url 'campo:corte' c.pk %}">Ver</a>
+          </div></td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="8" class="empty">No hay cortes en esta vista.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

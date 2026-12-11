@@ -52,8 +52,12 @@
   <div class="main">
     <header class="topbar">
       <button class="icon-btn" type="button" data-toggle-sidebar aria-label="Mostrar/ocultar menú">{% icon "panel" %}</button>
-      {% if tipo_cambio %}
-      <span class="tc">TC DOF <b>{{ tipo_cambio.valor|num:4 }}</b> MXN/USD<span class="tc-date"> · {{ tipo_cambio.fecha|date:"d/m/Y" }}</span></span>
+      <a class="topbar-brand" href="{% url 'dashboard:inicio' %}" aria-label="Inicio"><span class="brand-mark">{% icon "brand" 16 %}</span></a>
+      {% if semana_actual %}
+      <a class="week-chip" href="{% url 'campo:cuadrillas_fletes' %}" title="Ir a Cuadrillas y fletes">
+        {% icon "calendar" 15 %}<span>Semana <b>{{ semana_actual.inicio|date:"d/m" }} – {{ semana_actual.fin|date:"d/m" }}</b></span>
+        <span class="dot {% if semana_actual.cerrada %}off{% endif %}"></span><span class="tc-date">{% if semana_actual.cerrada %}Cerrada{% else %}Abierta{% endif %}</span>
+      </a>
       {% endif %}
       <span class="spacer"></span>
       {% if user.es_superadmin and empresa %}

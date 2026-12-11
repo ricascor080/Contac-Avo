@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}{{ cfg.titulo }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1 class="page-title">{{ cfg.titulo }}</h1>
+    <p class="page-sub">{{ cfg.descripcion }}</p>
+  </div>
+  {% if user.puede_editar %}<a class="btn btn-primary" href="{% url 'campo:catalogo_nuevo' slug %}">{% icon "plus" %} {% if cfg.nuevo %}{{ cfg.nuevo }}{% else %}Nuevo {{ cfg.singular }}{% endif %}</a>{% endif %}
+</div>
+
+<form class="toolbar" method="get">
+  <div class="grow"><label for="q">Buscar</label>
+    <div class="search">{% icon "search" 16 %}<input id="q" name="q" value="{{ q }}" placeholder="Buscar por nombre"></div></div>
+  <div><label for="ver">Mostrar</label>
+    <select id="ver" name="ver" onchange="this.form.submit()">
+      <option value="activos" {% if ver == "activos" %}selected{% endif %}>Solo activos</option>
+      <option value="todos" {% if ver == "todos" %}selected{% endif %}>Todos</option>
+    </select></div>
+  <button class="btn btn-primary" type="submit">Buscar</button>
+</form>
+
+<div class="card">
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr>{% for c in cfg.columnas %}<th>{{ c.0 }}</th>{% endfor %}<th>Estado</th><th></th></tr></thead>
+      <tbody>
+      {% for f in filas %}
+        <tr>
+          {% for v in f.celdas %}<td{% if forloop.first %} style="font-weight:600"{% endif %}>{{ v|default:"—" }}</td>{% endfor %}
+          <td>{% if f.obj.activo %}<span class="tag tag--ok">Activo</span>{% else %}<span class="tag tag--muted">Inactivo</span>{% endif %}</td>
+          <td class="num">{% if user.puede_editar %}<a class="btn btn-ghost btn-sm" href="{% url 'campo:catalogo_editar' slug f.obj.pk %}">{% icon "pencil" 14 %} Editar</a>{% endif %}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="{{ cfg.columnas|length|add:2 }}" class="empty">Sin registros{% if q %} que coincidan con «{{ q }}»{% endif %}.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

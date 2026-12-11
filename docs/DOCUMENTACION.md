@@ -8,8 +8,8 @@ Este documento se actualiza **con cada módulo nuevo**. Cada módulo agrega su s
 
 | | |
 |---|---|
-| **Versión** | 0.1 — Base: login, usuarios multiempresa y dashboard ejecutivo |
-| **Última actualización** | 24/11/2026 |
+| **Versión** | 0.3 — Módulos 1-3 y dashboard por semana; se quitó todo lo que no está en el proceso del cliente |
+| **Última actualización** | 08/12/2026 |
 | **Stack** | Django 5.1 · PostgreSQL 16 · HTML + CSS propio · Docker + Caddy |
 
 ---
@@ -36,14 +36,15 @@ Este documento se actualiza **con cada módulo nuevo**. Cada módulo agrega su s
 
 ## 1. Qué es y para quién
 
-AvoControl concentra la operación de un empaque de aguacate de exportación:
+AvoControl concentra la operación de un empaque de aguacate siguiendo el proceso del cliente (§9.0):
 
-- **Recepción** de fruta por lote y productor (báscula).
-- **Corridas de empaque**: cuánto de cada lote salió a exportación, nacional, canica/industria y merma, y por calibre.
-- **Liquidaciones** a productores, anticipos y habilitaciones.
-- **Embarques** (contenedores) y ventas en USD.
-- **Compras y gastos** con control de CFDI, REP e IVA acreditable.
-- **Fiscal**: opinión de cumplimiento 32-D de productores, cédula fiscal de exportación, costeo por embarque.
+1. **Huertas visitadas**: qué huertas se revisaron y cuáles se programan.
+2. **Programación de cortes**: el corte (lote con folio único), su programación para compartir y sus resultados.
+3. **Cuadrillas y fletes**: costos de corte por semana; abrir y cerrar semana.
+4. **Facturación**: documentos del productor, convenio de compraventa y programación de pagos.
+5. **Operaciones empaque**: clasificación por calidades, proceso y desecho, armado de palets.
+6. **Almacén y despacho**: materiales con stock mínimo, acomodo de tarimas en cámara fría, despacho y embarque.
+7. **Cierre semanal**: entradas, salidas, inventario y utilidad o pérdida.
 
 Una sola instalación atiende a **varias empresas** (tenants). Cada empresa ve solo sus datos.
 
@@ -53,7 +54,7 @@ Una sola instalación atiende a **varias empresas** (tenants). Cada empresa ve s
 |---|---|
 | Superadmin (nosotros, el proveedor) | Da de alta empresas y su primer administrador; puede "entrar" a cualquier empresa para soporte. |
 | Administrador de la empresa | Todo dentro de su empresa, incluida la gestión de usuarios y la bitácora. |
-| Operador | Captura y consulta la operación (báscula, corridas, embarques...). |
+| Operador | Captura y consulta la operación (visitas, cortes, resultados, catálogos...). |
 | Consulta | Solo lectura (dirección, contador externo, auditor). |
 
 ---
@@ -140,6 +141,10 @@ apps/
     models.py           Usuario, EventoAcceso, registrar_evento()
     backends.py         Autenticación por email + empresa activa
     seguridad.py        Reglas de bloqueo de login
+  campo/                Catálogos y módulos 1-3 (visitas, cortes, cuadrillas y fletes, configuración)
+    models.py           Huerta, Corredor, Cuadrilla, Transportista, VisitaHuerta, Corte, SemanaCerrada, ...
+    servicios.py        Semanas, costo de cuadrilla, resumen semanal
+    catalogos.py        Definición de los catálogos genéricos
   operacion/            Modelos operativos (productores, recepciones, corridas, ...)
     management/commands/cargar_demo.py
   dashboard/            Dashboard ejecutivo
@@ -215,7 +220,9 @@ huerta  = get_object_or_404(Huerta.objects.de(request.empresa), pk=pk)   # nunca
 | Ver dashboard | ✔ (empresa elegida) | ✔ | ✔ | ✔ |
 | Ver módulos de operación | ✔ | ✔ | ✔ | ✔ |
 | Capturar / editar operación *(próximos módulos)* | ✔ | ✔ | ✔ | — |
-| Configuración de giro | ✔ | ✔ | — | — |
+| Catálogos, visitas y cortes: capturar / editar | ✔ | ✔ | ✔ | — |
+| Configuración (tarifas, semana, folio) | ✔ | ✔ | — | — |
+| Cerrar / reabrir semana | ✔ | ✔ | — | — |
 | Usuarios de la empresa | ✔ | ✔ | — | — |
 | Bitácora de accesos | ✔ | ✔ | — | — |
 | Empresas (alta, edición, entrar) | ✔ | — | — | — |
@@ -289,7 +296,7 @@ variables CSS al inicio de `static/css/app.css`**; no escribir colores sueltos.
 | `--lime` | `#d6ea8a` | Acento de marca (logo) |
 | `--bg` | `#f7f6f1` | Fondo de página (crema) |
 | `--surface` | `#ffffff` | Tarjetas |
-| `--c-exportacion` / `--c-nacional` / `--c-canica` / `--c-merma` | verde / verde claro / ámbar / rojo | Balance de masa (siempre en ese orden) |
+| `--c-fruta` / `--c-cuadrilla` / `--c-flete` | verde / verde claro / ámbar | Distribución del costo (siempre en ese orden) |
 | `--warn` / `--crit` / `--ok` | ámbar / rojo / verde | Estados y etiquetas de alertas |
 
 ### 7.2 Tipografía
@@ -310,44 +317,54 @@ variables CSS al inicio de `static/css/app.css`**; no escribir colores sueltos.
 | Ícono | `{% icon "nombre" %}` (lista en `apps/core/templatetags/ui.py`) |
 | Números | `{{ v\|num }}` → 29,690.00 · `{{ v\|money }}` → $329,325.40 · `{{ v\|pct }}` → 77.10% |
 
-### 7.4 Responsivo
+### 7.4 Responsivo (celular, tablet, laptop y computadora)
 
-- ≤ 1280px: KPIs en 3 columnas. ≤ 1080px: gráficas apiladas.
-- ≤ 900px: el menú se vuelve deslizable (botón ☰ arriba a la izquierda); login sin panel verde.
-- ≤ 520px: KPIs en una columna.
-- En escritorio el menú se puede **colapsar** a solo íconos (se recuerda por navegador).
+| Ancho | Dispositivo típico | Comportamiento |
+|---|---|---|
+| ≥ 1700 px | Monitor grande | Contenido hasta 1560 px de ancho, centrado a la izquierda. |
+| 1181 – 1699 px | Computadora | Menú lateral completo, tablas normales. |
+| 901 – 1280 px | Laptop chica / tablet horizontal | Menú lateral más angosto (244 px). |
+| 761 – 1180 px | Tablet / laptop chica | **Tablas → tarjetas** con los datos en 2 columnas. |
+| ≤ 900 px | Tablet vertical y celular | Menú **deslizable** (botón de arriba a la izquierda); logo en la barra superior; botón Guardar fijo al pie del formulario; login sin panel verde; formularios en una columna. |
+| ≤ 760 px | Celular | **Tablas → tarjetas** de una columna (cada dato con su etiqueta); botones a lo ancho; pestañas deslizables. |
+| ≤ 520 px | Celular chico | Indicadores en una columna, márgenes reducidos, campos con letra de 16 px (evita el zoom automático del iPhone). |
+
+- **Tablas responsivas automáticas**: `static/js/app.js` copia el título de cada columna a sus celdas (`data-label`) y el CSS
+  las muestra como tarjetas. Cualquier tabla nueva con `class="table"` lo hereda sin hacer nada; para excluir una, agregar `no-rt`.
+- En computadora el menú se puede **colapsar** a solo íconos (se recuerda por navegador).
+- **Caché del navegador**: el CSS y el JS se cargan con `{% static_v "..." %}`, que agrega la fecha del archivo a la URL;
+  así los cambios de diseño se ven sin tener que borrar la caché.
 
 ---
 
-## 8. Dashboard ejecutivo: cómo se calcula cada número
+## 8. Dashboard: cómo se calcula cada número
 
-Código: `apps/dashboard/servicios.py → indicadores(empresa)`. Todo filtrado por la empresa activa.
+Código: `apps/dashboard/servicios.py → indicadores(empresa, fecha)`. Todo se calcula **por semana** (según el día de inicio de
+Configuración) y solo con los cortes de la empresa activa. Con las flechas se cambia de semana.
 
-| Indicador | Fórmula |
+| Elemento | Cálculo |
 |---|---|
-| **Kg recibidos** | Σ `kg_netos` de todas las recepciones registradas. *(Filtrar por temporada llegará con el módulo de Recepción.)* |
-| **Kg empacados de exportación** | Σ `exportacion_kg` de las corridas. |
-| **Neto corrido** | Σ (exportación + nacional + canica + merma) de las corridas. |
-| **Aprovechamiento export.** | Exportación ÷ neto corrido × 100. |
-| **Contenedores del mes** | Σ `contenedores` de embarques con fecha en el mes actual; ventas = Σ `importe_usd`. |
-| **Saldo por liquidar** | Σ (`total` − `pagado`) de liquidaciones no pagadas completas. |
-| **Lotes sin liquidar** | Recepciones que no tienen ninguna liquidación. |
-| **IVA acreditable exportación** | Σ IVA de compras con destino exportación que **tienen CFDI** y además son **PUE**, o son **PPD con REP** (complemento de pago). *Total acreditable* = lo mismo sin filtrar destino. |
-| **Aprovechamiento por calibre** | Σ kg de exportación por calibre ÷ neto corrido × 100. El eje Y se redondea a 4 divisiones enteras. |
-| **Balance de masa** | Cada destino ÷ neto corrido. |
-| **TC DOF** (barra superior) | Último tipo de cambio registrado (global para todas las empresas). |
+| **Flujo del proceso** (franja superior) | Accesos directos a los módulos 1-7 con su dato principal: visitas por decidir, cortes programados en la semana, costo de cuadrillas + fletes. Los módulos aún no construidos aparecen en gris. |
+| **Kg netos cortados** | Σ kg netos de los cortes **Cortados** con fecha en la semana. Incluye # cortes, # cajas y variación % contra la semana anterior. |
+| **Costo de fruta** | Σ (kg netos × precio por kg) de esos cortes. *Precio promedio* = costo de fruta ÷ kg. |
+| **Cuadrillas + fletes** | Σ costo de cuadrilla + Σ costo de flete. *Por kg cortado* = ese total ÷ kg. |
+| **Cortes programados** | Cortes en estado Programado con fecha en la semana (aún sin resultados) + visitas pendientes de decidir. |
+| **Kg cortados por día** | Kg netos por día de la semana; el día de hoy va resaltado. El eje se redondea a pasos de 1, 2, 2.5 o 5 × 10ⁿ. |
+| **Distribución del costo** | Fruta, cuadrillas y fletes como % del costo total de la semana. |
+| **Próximos cortes** | Los siguientes 6 cortes programados desde hoy, con cuadrilla y chofer. |
+| **Semana** (barra superior) | Semana en curso y si está abierta o cerrada; lleva a Cuadrillas y fletes. |
 
 ### 8.1 Alertas de control
 
 | Alerta | Se dispara cuando | Gravedad |
 |---|---|---|
-| Lote sin liquidar | Una recepción no tiene liquidación | Ámbar |
-| Liquidación sin CFDI | Liquidación sin UUID de CFDI de compra / autofactura | Roja |
-| Compra sin CFDI | Compra sin UUID de CFDI (su IVA no es acreditable) | Roja |
-| Compra PPD sin REP | Compra PPD con CFDI pero sin complemento de pago | Roja |
-| Opinión 32-D | Productor con opinión de cumplimiento negativa | Roja |
+| Corte sin resultados | Un corte programado ya pasó su fecha y no tiene resultados | Roja |
+| Visita sin decidir | Una visita lleva 3 días o más como pendiente | Ámbar |
+| Bajo mínimo por día | Corte de la semana pagado por día con menos kg que el mínimo configurado | Ámbar |
+| Costo manual | Corte de la semana con costo de cuadrilla capturado a mano | Ámbar |
+| Semana sin cerrar | La semana anterior tiene cortes y no se ha cerrado | Ámbar |
 
-"Revisar" lleva al módulo correspondiente (hoy en construcción).
+Cuando existan los módulos 4-7 se agregarán sus indicadores (documentos pendientes, inventario, ventas, utilidad).
 
 ---
 
@@ -355,30 +372,139 @@ Código: `apps/dashboard/servicios.py → indicadores(empresa)`. Todo filtrado p
 
 Estado: ✅ terminado · 🚧 en construcción · ⏳ pendiente
 
-| Módulo | Estado | Sección |
-|---|---|---|
-| Login y sesión | ✅ | §6 |
-| Empresas (superadmin) | ✅ | §5.3 |
-| Usuarios y roles | ✅ | §5 |
-| Bitácora de accesos | ✅ | §6 |
-| Dashboard ejecutivo | ✅ | §8 |
-| Configuración de giro | ⏳ | — |
-| Productores | ⏳ | — |
-| Anticipos y habilitaciones | ⏳ | — |
-| Huertas | ⏳ | — |
-| Clientes | ⏳ | — |
-| Materiales de empaque | ⏳ | — |
-| Recepción en báscula | ⏳ | — |
-| Corridas de empaque | ⏳ | — |
-| Liquidaciones | ⏳ | — |
-| Cámaras y tarimas | ⏳ | — |
-| Embarques | ⏳ | — |
-| Compras y gastos | ⏳ | — |
-| Costeo por embarque | ⏳ | — |
-| Cédula fiscal export. | ⏳ | — |
+### 9.0 Flujo general del proceso (según el diagrama del cliente)
 
-Los modelos de `apps/operacion/models.py` son la **versión mínima** que alimenta el dashboard;
-cada módulo los ampliará (campos, catálogos, validaciones).
+```
+INICIO → 1. Huerta visitada ──¿se programa?── NO → queda «No se programa»
+                 │ SÍ
+         2. Programación de corte (fase 1) ── folio del LOTE ── compartir imagen (WhatsApp)
+                 │
+         2. Resultados del corte (fase 2): kg netos, cajas, precio, cuadrilla, flete
+                 ├──► 3. Cuadrillas y fletes (costos por semana, abrir/cerrar semana)
+                 ├──► 4. Facturación (documentos del productor → revisión → programación de pago)
+                 └──► 5. Clasificación (corrida por calidades A y B + proceso y desecho)
+                          ├─ calidades → armado de palets → cámara fría → 6. embarque (tráiler de 26 palets)
+                          └─ proceso y desecho → 6. venta por nota
+                                                            ▼
+                                             7. CIERRE SEMANAL (entradas, salidas, inventario, utilidad)
+```
+
+**El lote (folio del corte) es el eje de todo el sistema**: cada módulo posterior trabaja sobre él.
+
+| # | Módulo | Estado | Sección |
+|---|---|---|---|
+| — | Login, empresas, usuarios, bitácora | ✅ | §5, §6 |
+| — | Dashboard (por semana, con datos de cortes) | ✅ | §8 |
+| — | Catálogos: productores, huertas, corredores, cuadrillas, transportistas | ✅ | §9.1 |
+| 1 | Huertas visitadas | ✅ | §9.2 |
+| 2 | Programación de cortes (fase 1 y 2) | ✅ | §9.3 |
+| 3 | Cuadrillas y fletes | ✅ | §9.4 |
+| — | Configuración (tarifas, semana, folio) | ✅ | §9.5 |
+| 4 | Facturación | ⏳ | — |
+| 5 | Clasificación (corridas) y armado de palets | ⏳ | — |
+| 6 | Materiales, cámara fría, embarques y ventas | ⏳ | — |
+| 7 | Cierre semanal | ⏳ | — |
+| — | Catálogo de clientes | ⏳ | — |
+
+### 9.0.1 Supuestos pendientes de confirmar con el cliente
+
+Se avanzó con estos supuestos. **Todos se pueden cambiar sin rehacer código** (son configuración o datos editables):
+
+| # | Tema | Supuesto actual | Dónde se cambia |
+|---|---|---|---|
+| S1 | Folio | Nace al **programar** el corte: `C-AAAA-0001`, consecutivo por empresa y año; un folio cancelado no se reutiliza. | Configuración → prefijo |
+| S2 | Cuadrilla por caja | $22 × caja + $2,500 de vehículo | Configuración |
+| S3 | Cuadrilla por kilo | $1.40 × kg + **$0** de vehículo (¿lleva vehículo?) | Configuración |
+| S4 | Cuadrilla por día | $500 + $2,500 de vehículo, **monto fijo por cuadrilla**. Si se cortan menos de 4,200 kg solo se avisa, no se cambia el monto. (¿Los $500 son por persona?) | Configuración |
+| S5 | Costo de cuadrilla | El sistema lo sugiere; el usuario puede escribir otro monto y queda marcado como **manual**. | — |
+| S6 | Flete | Monto capturado a mano por corte (¿fijo por viaje, por km o por kg?). | — |
+| S7 | Precio de la fruta | Precio por kg acordado al corte. Importe de fruta = kg netos × precio. (¿Se paga con este precio o con el «precio a la banda» de la clasificación?) | — |
+| S8 | Semana | Lunes a domingo. | Configuración |
+| S9 | Cerrar semana | Lo hace solo el **administrador**. Bloquea editar/cancelar cortes de esa semana y programar cortes en ella. El administrador puede reabrirla. | — |
+| S10 | ¿Quién paga cuadrilla y flete? | El empaque (no se descuenta al productor). | Pendiente para Facturación/Liquidación |
+
+### 9.1 Catálogos
+
+**Objetivo:** datos que se reutilizan en todos los módulos, para no volver a escribirlos.
+**Quién lo usa:** Administrador y Operador capturan; Consulta solo ve. **Ruta:** `/catalogos/<catálogo>/` · **App:** `apps/campo` (`catalogos.py`)
+
+| Catálogo | Campos | Notas |
+|---|---|---|
+| Productores | nombre, RFC, teléfono, activo | |
+| Huertas | nombre, productor, domicilio, municipio, ubicación (liga de mapa), registro SENASICA, hectáreas, activo | Cada huerta pertenece a un productor. El registro SENASICA es obligatorio para exportar a EE. UU. |
+| Corredores | nombre, teléfono, activo | |
+| Cuadrillas | nombre, jefe de cuadrilla, teléfono, activo | El teléfono sale en la imagen de programación. |
+| Transportistas | chofer, camión/placas, teléfono, activo | |
+
+- No se borran registros: se marcan **inactivos** (dejan de aparecer en las listas para elegir, pero se conservan en los cortes viejos).
+- Agregar un catálogo nuevo = una entrada en `CATALOGOS` (`apps/campo/catalogos.py`) + una línea en el menú.
+
+### 9.2 Módulo 1 — Huertas visitadas
+
+**Objetivo:** registrar las huertas que se revisan y decidir si se programa corte.
+**Ruta:** `/campo/visitas/` · **Modelo:** `VisitaHuerta`
+
+**Proceso**
+1. **Registrar visita**: fecha, huerta (del catálogo; el domicilio sale de la huerta), responsable de la visita, toneladas aproximadas, notas.
+2. La visita queda **Pendiente**.
+3. Decisión «¿se programa?»:
+   - **Sí** → botón **Programar corte**: abre la programación con la huerta y ubicación ya llenas. Al guardar, la visita pasa a **Programada**.
+   - **No** → botón **No se programa**: la visita queda como descartada (se conserva el registro).
+
+### 9.3 Módulo 2 — Programación de cortes (el LOTE)
+
+**Objetivo:** programar el corte, compartirlo con cuadrilla y chofer, y registrar lo que se cortó.
+**Ruta:** `/campo/cortes/` · **Modelo:** `Corte` (cada corte es un lote)
+
+**Estados del lote:** `Programado` → `Cortado` (y `Cancelado`). Las siguientes etapas (clasificado, documentado, pagado) se agregan con sus módulos.
+
+**Fase 1 — Programar**
+1. **Programar corte** (desde una visita o directo): fecha de corte, huerta, corredor, tipo de corte, ubicación de la huerta, báscula, punto de reunión, cuadrilla, camión/chofer, días de plazo de pago, notas.
+   - El **productor** se toma automáticamente de la huerta.
+   - Si la ubicación se deja vacía, se usa la de la huerta.
+2. Al **Guardar** se genera el **folio único** (S1).
+3. En la ficha del corte, botón **Compartir imagen**: genera un PNG de la programación (folio, fecha, huerta, productor, ubicación, báscula, punto de reunión, cuadrilla y chofer con teléfonos).
+   En celular abre el menú de compartir (WhatsApp); en computadora lo descarga.
+4. **Editar programación** mientras la semana esté abierta. **Cancelar** solo si sigue programado (pide motivo; el folio no se reutiliza).
+
+**Fase 2 — Resultados del corte**
+1. Botón **Capturar resultados**: # cajas, kg netos, precio por kg, # nota de báscula, forma de pago de cuadrilla (caja / kilo / día), costo de cuadrilla, costo de flete.
+2. Mientras se captura, la pantalla muestra el **costo sugerido de cuadrilla** con la fórmula y el **importe de fruta**.
+3. Al guardar, el corte pasa a **Cortado** y sus montos aparecen en el Módulo 3.
+4. Se puede **Editar resultados** mientras la semana esté abierta.
+
+**Reglas**
+- Folio único por empresa (restricción en base de datos).
+- No se puede programar, editar ni cancelar en una semana cerrada.
+- Kg netos > 0; ningún monto negativo.
+- **Historial de cambios**: cada programación, edición (campo: antes → después), captura de resultados y cancelación queda registrada con usuario y fecha, visible en la ficha del corte.
+
+### 9.4 Módulo 3 — Cuadrillas y fletes
+
+**Objetivo:** ver y controlar el costo de corte por semana.
+**Ruta:** `/campo/cuadrillas-fletes/` · **Modelo:** `SemanaCerrada` + datos de `Corte`
+
+**Qué muestra (por semana)**
+- Totales: kg netos cortados (y cajas), total de cuadrillas, total de fletes, costo de fruta.
+- Detalle por corte: fecha, folio, huerta, cuadrilla (y forma de pago), kg netos, costo cuadrilla (marca **M** si fue manual), chofer, costo flete, total.
+- Subtotales **por cuadrilla** y **por transportista** (lo que hay que pagarle a cada uno).
+- Aviso de cortes programados de la semana que aún no tienen resultados.
+
+**Proceso**
+1. Navegar entre semanas con las flechas o el calendario.
+2. Corregir un corte con **Editar** (lleva a los resultados del corte).
+3. **Cerrar semana** (administrador): desde ese momento la semana queda bloqueada.
+4. **Abrir semana** (administrador): la reabre para correcciones; queda en el historial.
+5. **Imprimir**: versión limpia para papel.
+
+> Estos totales alimentarán el Módulo 7 (Cierre semanal).
+
+### 9.5 Configuración
+
+**Ruta:** `/configuracion/` (solo administrador) · **Modelo:** `ConfiguracionCampo` (una por empresa)
+
+Prefijo del folio, día en que inicia la semana y tarifas de cuadrilla (por caja, por kilo, por día y kg mínimos por día).
+Un cambio de tarifas aplica a los resultados que se capturen o editen después; los cortes ya guardados conservan su monto.
 
 ### Plantilla para documentar un módulo
 
@@ -412,6 +538,9 @@ Copiar al final de esta sección al terminar cada módulo:
 ---
 
 ## 10. Despliegue a producción (Docker)
+
+> **Opciones sencillas para pruebas con el cliente:** Render con Blueprint ([DESPLIEGUE_RENDER.md](DESPLIEGUE_RENDER.md)) o Railway ([DESPLIEGUE_RAILWAY.md](DESPLIEGUE_RAILWAY.md)).
+> Lo de abajo es para un servidor propio (VPS) con Docker Compose.
 
 ### 10.1 Servicios
 
@@ -475,7 +604,7 @@ Guardar los respaldos **fuera** del servidor (S3, Drive, otro equipo).
 python manage.py test
 ```
 
-Cubren hoy (19 pruebas):
+Cubren hoy (40 pruebas):
 
 - Login correcto, email sin mayúsculas, contraseña incorrecta, bloqueo por intentos.
 - Usuario inactivo y empresa inactiva (incluida la expulsión de una sesión abierta).
@@ -483,7 +612,11 @@ Cubren hoy (19 pruebas):
 - **Aislamiento**: un admin no ve ni edita usuarios de otra empresa (404).
 - Un operador no administra usuarios (403); un admin no crea superadmins ni se quita su rol.
 - Flujo del superadmin al elegir empresa.
-- Cálculo exacto de todos los indicadores del dashboard y que las empresas no se mezclan.
+- Dashboard: totales de la semana iguales a la suma de sus cortes, kg por día, alerta de corte vencido, semana sin datos, escala del eje, empresas que no se mezclan y carga para cada rol.
+- **Campo**: costo de cuadrilla por caja/kilo/día (y aviso bajo el mínimo), inicio de semana, folio único y consecutivo,
+  productor tomado de la huerta, no elegir huertas de otra empresa, no ver cortes ajenos, rol Consulta no programa,
+  programar desde visita, costo sugerido vs. manual, semana cerrada bloquea edición, solo admin cierra/reabre semana,
+  catálogos aislados por empresa y que todas las pantallas cargan.
 
 **Regla:** cada módulo nuevo agrega al menos una prueba de aislamiento entre empresas.
 
@@ -496,7 +629,8 @@ Cubren hoy (19 pruebas):
 - **Cálculos** en `servicios.py` de cada app, no en vistas ni plantillas.
 - **Multiempresa**: ver la regla de oro (§4.3).
 - **Permisos**: toda vista lleva un decorador de `apps/core/permisos.py`.
-- **Auditoría**: acciones sensibles llaman a `registrar_evento(...)`.
+- **Auditoría**: accesos y usuarios → `registrar_evento(...)`; cambios a registros que afectan pagos → `registrar_cambio(request, obj, accion, form)` (`apps/core/historial.py`).
+- **Formularios de negocio**: heredan de `TenantModelForm` (`apps/core/forms.py`): filtra las listas desplegables por empresa y asigna la empresa al guardar.
 - **Nuevo módulo**: 1) app o modelos, 2) vistas + plantillas, 3) en `apps/core/menu.py` cambiar `slug` por `url`, 4) pruebas, 5) documentar en §9.
 
 ---
@@ -506,13 +640,12 @@ Cubren hoy (19 pruebas):
 | Etapa | Contenido |
 |---|---|
 | **0.1** ✅ | Base: login, multiempresa, usuarios y roles, bitácora, dashboard, Docker |
-| 0.2 | Catálogos: productores (con 32-D), huertas, clientes, materiales de empaque |
-| 0.3 | Recepción en báscula y corridas de empaque por calibre |
-| 0.4 | Liquidaciones, anticipos y habilitaciones |
-| 0.5 | Cámaras y tarimas, embarques |
-| 0.6 | Compras y gastos con validación de CFDI / REP |
-| 0.7 | Costeo por embarque y cédula fiscal de exportación |
-| Después | Recuperación de contraseña por email, 2FA, tipo de cambio DOF automático, exportar a Excel/PDF |
+| **0.2** ✅ | Catálogos + Módulo 1 (huertas visitadas), 2 (programación de cortes) y 3 (cuadrillas y fletes) |
+| **0.3** ✅ | Limpieza al proceso del cliente + dashboard por semana con datos de cortes |
+| 0.4 | Módulo 5 (operaciones empaque: clasificación por calidades A/B + proceso y desecho, precio a la banda, historial por lote) y Módulo 4 (facturación: enlace seguro para el contador, validación de documentos, convenio firmado, programación de pagos) |
+| 0.5 | Armado de palets, 6.1 materiales con stock mínimo, 6.2 acomodo de tarimas (arrastrar y soltar), 6.3 despacho y embarque (tráiler de 26 palets) y notas de proceso/desecho |
+| 0.6 | Módulo 7 (cierre semanal: entradas, salidas, inventario, utilidad o pérdida) e indicadores de empaque en el dashboard |
+| Después | Recuperación de contraseña por email, 2FA, exportar a Excel/PDF |
 
 ---
 
@@ -521,17 +654,16 @@ Cubren hoy (19 pruebas):
 | Término | Significado |
 |---|---|
 | **Tenant / Empresa** | Cada cliente que usa el ERP; sus datos están aislados. |
-| **Lote** | Fruta recibida de un productor en una entrada de báscula. |
-| **Corrida** | Proceso de empaque de un lote; reparte el neto en exportación, nacional, canica y merma. |
-| **Calibre** | Tamaño del aguacate (número de piezas por caja: 32, 36, 40, 48, 60, 70, 84). |
-| **Canica** | Fruta pequeña o con defecto que va a industria. |
-| **Merma** | Pérdida (fruta dañada, deshidratación). |
-| **Liquidación** | Pago al productor por la fruta de un lote. |
-| **CFDI** | Factura electrónica del SAT. |
-| **PUE / PPD** | Pago en una exhibición / pago en parcialidades o diferido. |
-| **REP** | Recibo electrónico de pago (complemento de pago) que ampara una factura PPD. |
-| **Opinión 32-D** | Opinión de cumplimiento de obligaciones fiscales del SAT. |
-| **TC DOF** | Tipo de cambio FIX publicado en el Diario Oficial de la Federación. |
+| **Lote / corte** | Fruta de una huerta cortada en una fecha. Tiene folio único y es la base de todos los módulos. |
+| **Folio** | Identificador único del lote (`C-AAAA-0001`). Nace al programar el corte. |
+| **Corredor** | Intermediario que consigue la fruta con el productor. |
+| **Cuadrilla** | Grupo de corte; se paga por caja, por kilo o por día. |
+| **Flete** | Pago al transportista por llevar la fruta de la huerta al empaque. |
+| **Kg netos** | Peso de la fruta en báscula (sin tara). |
+| **Semana cerrada** | Semana cuyos cortes ya no se pueden modificar (la cierra el administrador). |
+| **Corrida** | Clasificación de un lote en el empaque por calidades (Super extra, Extra, Primera… y su versión «semi»), más proceso y desecho. *(Módulo 5)* |
+| **Precio a la banda** | Precio promedio del lote según su clasificación y el precio de cada calidad. *(Módulo 5)* |
+| **Proceso / desecho** | Fruta que no va a empaque; se vende aparte por nota. *(Módulos 5 y 6)* |
 
 ---
 
@@ -540,3 +672,8 @@ Cubren hoy (19 pruebas):
 | Fecha | Versión | Cambio |
 |---|---|---|
 | 24/11/2026 | 0.1 | Proyecto Django + Docker. Login con bloqueo, multiempresa, usuarios/roles, bitácora, panel de empresas, dashboard ejecutivo, datos demo, 19 pruebas. |
+| 08/12/2026 | 0.2 | Menú reorganizado según el flujo del cliente (módulos 1-7). Catálogos, huertas visitadas, programación de cortes con folio e imagen para compartir, resultados con costo de cuadrilla calculado, cuadrillas y fletes por semana con cierre/reapertura, configuración de tarifas, historial de cambios. 37 pruebas. |
+| 08/12/2026 | 0.3 | Se quitó lo que no está en el proceso del cliente: recepciones/corridas por calibre, embarques, liquidaciones, compras/CFDI/IVA, opinión 32-D y tipo de cambio DOF. Menú con los nombres del documento (5. Operaciones empaque, 6.1 Materiales, 6.2 Acomodo de tarimas, 6.3 Despacho y embarque). Dashboard nuevo por semana (flujo del proceso, kg por día, distribución del costo, próximos cortes, alertas del flujo). Barra superior con la semana en curso. Login con el flujo del proceso. 40 pruebas. |
+| 08/12/2026 | 0.3.1 | Diseño responsivo para celular, tablet, laptop y computadora: tablas que se vuelven tarjetas, menú deslizable, botones y filtros adaptados; pestañas segmentadas y barra de filtros; versión en la URL del CSS/JS para evitar caché vieja. |
+| 08/12/2026 | 0.3.2 | Listo para Railway: Gunicorn usa el puerto `PORT` de la plataforma, se acepta `RAILWAY_PUBLIC_DOMAIN`, el superadmin se crea solo con `DJANGO_SUPERUSER_EMAIL/PASSWORD`. Guía `docs/DESPLIEGUE_RAILWAY.md`. |
+| 10/12/2026 | 0.3.3 | Blueprint de Render (`render.yaml`): crea app + PostgreSQL de una vez; se acepta `RENDER_EXTERNAL_HOSTNAME`. Guía `docs/DESPLIEGUE_RENDER.md`. |

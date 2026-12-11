@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}Configuración{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1 class="page-title">Configuración</h1>
+    <p class="page-sub">Parámetros de {{ empresa.nombre }}. Solo administradores.</p>
+  </div>
+</div>
+<form method="post" class="card form-card" novalidate>
+  {% csrf_token %}
+  <div class="aviso">{% icon "alert" 18 %}<span>Las tarifas de cuadrilla son <b>provisionales</b> hasta confirmarlas. Los cambios aplican a los resultados que se capturen o editen después; los cortes ya guardados conservan su monto.</span></div>
+  <div class="form-grid">
+    <div class="form-section full">Folios y semanas</div>
+    {% include "partials/field.html" with f=form.prefijo_folio %}
+    {% include "partials/field.html" with f=form.dia_inicio_semana %}
+    <div class="form-section full">Cuadrilla — pago por caja</div>
+    {% include "partials/field.html" with f=form.precio_caja %}
+    {% include "partials/field.html" with f=form.vehiculo_caja %}
+    <div class="form-section full">Cuadrilla — pago por kilo</div>
+    {% include "partials/field.html" with f=form.precio_kilo %}
+    {% include "partials/field.html" with f=form.vehiculo_kilo %}
+    <div class="form-section full">Cuadrilla — pago por día</div>
+    {% include "partials/field.html" with f=form.tarifa_dia %}
+    {% include "partials/field.html" with f=form.vehiculo_dia %}
+    {% include "partials/field.html" with f=form.kg_minimo_dia %}
+  </div>
+  <div class="form-actions"><button class="btn btn-primary" type="submit">Guardar configuración</button></div>
+</form>
+{% endblock %}
